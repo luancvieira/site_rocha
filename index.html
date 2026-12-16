@@ -60,7 +60,7 @@
   // Links diretos: ?aba=equipe · ?aba=sobre&secao=producao · ?aba=newsletter&secao=interpore-2027
   const SRC = { sobre: "sobre/index.html", equipe: "sobre/equipe.html", newsletter: "sobre/newsletter.html" };
   const q = new URLSearchParams(location.search);
-  const VERSAO = "20261216r";   // muda a cada atualização, para o navegador não usar páginas antigas do cache
+  const VERSAO = "20261216s";   // muda a cada atualização, para o navegador não usar páginas antigas do cache
 
   function srcDe(aba) {
     return SRC[aba] + "?v=" + VERSAO + (q.get("secao") ? "#" + encodeURIComponent(q.get("secao")) : "");
