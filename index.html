@@ -3,26 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rocha Digital</title>
-<meta name="description" content="Rocha Digital (LAMCE, COPPE/UFRJ): análise de imagens digitais e inteligência artificial para prever propriedades de rochas.">
+<title>IA-LAMCE</title>
+<meta name="description" content="IA-LAMCE: ciência de dados e inteligência artificial no Laboratório de Métodos Computacionais em Engenharia (LAMCE) da COPPE/UFRJ.">
 <style>
   html, body { margin: 0; height: 100%; font-family: "Source Sans 3", "Segoe UI", Roboto, Arial, sans-serif; color: #262730; }
   body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
   header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "titulo abas conta";
     align-items: end; column-gap: 22px; padding: 10px 22px 0; border-bottom: 1px solid #e3e5e9; background: #fff; flex: none; }
   header h1 { grid-area: titulo; font-size: 1.15rem; margin: 0 8px 10px 0; font-weight: 700; white-space: nowrap; }
-  nav { grid-area: abas; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-  nav::-webkit-scrollbar { display: none; }
-  nav button { flex: none; border: none; background: none; font: inherit; font-size: 1rem; padding: 8px 14px 10px; cursor: pointer;
-    color: #262730; border-bottom: 3px solid transparent; white-space: nowrap; }
-  nav button:hover { color: #e34948; }
-  nav button.ativa { color: #e34948; border-bottom-color: #e34948; }
+  header h1 a { color: inherit; text-decoration: none; }
+  nav.abas { grid-area: abas; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  nav.abas::-webkit-scrollbar { display: none; }
+  nav.abas button { flex: none; border: none; background: none; font: inherit; font-size: 1rem; padding: 8px 14px 10px;
+    cursor: pointer; color: #262730; border-bottom: 3px solid transparent; white-space: nowrap; }
+  nav.abas button:hover { color: #e34948; }
+  nav.abas button.ativa { color: #e34948; border-bottom-color: #e34948; }
+  /* sub-abas do grupo aberto: Sobre o grupo, Equipe e Newsletter */
+  nav.subabas { flex: none; display: flex; gap: 8px; padding: 8px 22px; background: #f7f8fa; border-bottom: 1px solid #e3e5e9;
+    overflow-x: auto; scrollbar-width: none; }
+  nav.subabas::-webkit-scrollbar { display: none; }
+  nav.subabas[hidden] { display: none; }
+  nav.subabas button { flex: none; font: inherit; font-size: .92rem; padding: 4px 14px; border: 1px solid #e3e5e9;
+    border-radius: 999px; background: #fff; color: #262730; cursor: pointer; white-space: nowrap; }
+  nav.subabas button:hover { border-color: #e34948; color: #e34948; }
+  nav.subabas button.ativa { background: #e34948; border-color: #e34948; color: #fff; }
   .conta { grid-area: conta; align-self: center; padding-bottom: 4px; }
-  .conta a { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #e3e5e9; border-radius: 999px;
-    background: #fff; color: #262730; font-size: .95rem; padding: 6px 14px; text-decoration: none; white-space: nowrap; }
-  .conta a:hover { border-color: #e34948; color: #e34948; }
+  .conta a, .conta button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #e3e5e9; border-radius: 999px;
+    background: #fff; color: #262730; font: inherit; font-size: .95rem; padding: 6px 14px; cursor: pointer;
+    text-decoration: none; white-space: nowrap; }
+  .conta a:hover, .conta button:hover { border-color: #e34948; color: #e34948; }
+  .conta button[hidden] { display: none; }
   .conta svg { width: 16px; height: 16px; }
   main { flex: 1; position: relative; min-height: 0; }
+  /* páginas inativas ficam invisíveis mas com o tamanho da janela, para os gráficos acompanharem o redimensionamento */
   main iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; visibility: hidden; }
   main iframe.ativa { visibility: visible; }
   @media (max-width: 640px) {
@@ -30,53 +43,125 @@
       padding: 8px 10px 0; }
     header h1 { font-size: 1.05rem; margin: 0 0 2px 4px; align-self: center; }
     .conta { padding-bottom: 0; }
-    .conta a { font-size: .88rem; padding: 4px 11px; }
-    nav button { font-size: .95rem; padding: 7px 10px 9px; }
+    .conta a, .conta button { font-size: .88rem; padding: 4px 11px; }
+    nav.abas button { font-size: .95rem; padding: 7px 10px 9px; }
+    /* as abas não cabem lado a lado: a linha rola para o lado, e as bordas esmaecidas mostram que há mais */
+    nav.abas { -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+      mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); }
+    nav.subabas { padding: 7px 10px; gap: 6px; }
+    nav.subabas button { font-size: .88rem; padding: 3px 12px; }
   }
 </style>
 </head>
 <body>
 <header>
-  <h1>Rocha Digital</h1>
-  <nav aria-label="Abas">
-    <button data-aba="sobre">Sobre nós</button>
-    <button data-aba="equipe">Equipe</button>
-    <button data-aba="newsletter"><em>Newsletter</em></button>
+  <h1><a id="inicio" href="index.html">IA-LAMCE</a></h1>
+  <nav class="abas" aria-label="Abas">
+    <button class="publica" data-aba="sobre">Sobre nós</button><button class="publica" data-aba="rocha_digital">Rocha Digital</button><button class="publica" data-aba="sismica">Sísmica</button><button class="publica" data-aba="modelagem_ambiental">Modelagem ambiental</button>
   </nav>
   <div class="conta">
-    <a id="btn-login" href="https://dsvtst.comunidade-lamce.coppe.ufrj.br/rochadigital"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none"
-      stroke="currentColor" stroke-width="2"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="none" stroke="currentColor"
-      stroke-width="2" stroke-linecap="round"/></svg>Login</a>
+    <a id="btn-login" href="https://dsvtst.comunidade-lamce.coppe.ufrj.br/rochadigital"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Login</a>
   </div>
 </header>
-<main>
-  <iframe id="sobre" title="Sobre nós"></iframe>
-  <iframe id="equipe" title="Equipe"></iframe>
-  <iframe id="newsletter" title="Newsletter"></iframe>
-</main>
+<nav class="subabas" id="subabas" aria-label="Páginas do grupo" hidden>
+  <button data-pagina="sobre">Sobre o grupo</button><button data-pagina="equipe">Equipe</button><button data-pagina="newsletter"><em>Newsletter</em></button>
+</nav>
+<main></main>
 <script>
-  // Versão pública (GitHub Pages), gerada por site_github_publicar.py: Sobre nós, Equipe e Newsletter.
-  // O botão Login leva à plataforma do LAMCE.
-  // Links diretos: ?aba=equipe · ?aba=sobre&secao=producao · ?aba=newsletter&secao=interpore-2027
-  const SRC = { sobre: "sobre/index.html", equipe: "sobre/equipe.html", newsletter: "sobre/newsletter.html" };
+  // Cada página é um HTML estático independente, aberto num iframe (funciona com duplo clique, sem servidor).
+  // Links diretos: ?aba=<grupo>&pagina=equipe (ou newsletter)&secao=<id da seção>  ·  ?aba=sobre
+  // Gerado por site_gerar.py (não edite aqui: mude site_conteudo/ e gere de novo).
+  const NOMES = {"sobre": "Sobre nós", "rocha_digital": "Rocha Digital", "sismica": "Sísmica", "modelagem_ambiental": "Modelagem ambiental"};          // aba -> nome
+  const GRUPOS = ["rocha_digital", "sismica", "modelagem_ambiental"];        // abas que são grupos
+  const PAGINAS = {"sobre": ["index.html", "Sobre o grupo"], "equipe": ["equipe.html", "Equipe"], "newsletter": ["newsletter.html", "Newsletter"]};      // sub-aba -> [arquivo, rótulo]
+  const RESTRITAS = {};  // abas que pedem login -> página
+  const EXTRAS = {};        // abas que recebem os demais parâmetros do endereço -> valores padrão
+  const LEGADO = { equipe: ["rocha_digital", "equipe"], newsletter: ["rocha_digital", "newsletter"] };   // links antigos
+  const VERSAO = "886bdd2d39";   // muda quando o conteúdo muda, para o navegador não usar páginas antigas do cache
   const q = new URLSearchParams(location.search);
-  const VERSAO = "20261216s";   // muda a cada atualização, para o navegador não usar páginas antigas do cache
+  const extras = new URLSearchParams(q);
+  ["aba", "pagina", "secao"].forEach((k) => extras.delete(k));   // ficam só os do visualizador
+  const subabas = document.getElementById("subabas");
+  const ultima = {};   // última sub-aba aberta em cada grupo
+  let atual = null;
 
-  function srcDe(aba) {
-    return SRC[aba] + "?v=" + VERSAO + (q.get("secao") ? "#" + encodeURIComponent(q.get("secao")) : "");
+  function caminho(aba, pag) {
+    if (aba === "sobre") return "sobre/index.html";
+    if (GRUPOS.includes(aba)) return aba + "/" + PAGINAS[pag][0];
+    return RESTRITAS[aba];
   }
-  function abrir(aba) {
-    if (!SRC[aba]) aba = "sobre";
-    for (const id of Object.keys(SRC)) {
-      const f = document.getElementById(id);
-      if (id === aba && !f.getAttribute("src")) f.setAttribute("src", srcDe(id));   // só carrega quando abre
-      f.classList.toggle("ativa", id === aba);
+  function srcDe(aba, pag, secao) {
+    const p = new URLSearchParams();
+    if (aba in EXTRAS) (extras.toString() ? extras : new URLSearchParams(EXTRAS[aba])).forEach((v, k) => p.set(k, v));
+    p.set("v", VERSAO);
+    return caminho(aba, pag) + "?" + p.toString() + (secao ? "#" + encodeURIComponent(secao) : "");
+  }
+  function quadro(aba, pag) {   // o iframe da página (criado só quando ela abre pela primeira vez)
+    const id = "q-" + aba + (pag ? "-" + pag : "");
+    let f = document.getElementById(id);
+    if (!f) {
+      f = document.createElement("iframe");
+      f.id = id;
+      f.title = NOMES[aba] + (pag ? ": " + PAGINAS[pag][1] : "");
+      document.querySelector("main").append(f);
     }
-    document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("ativa", b.dataset.aba === aba));
-    if (location.hash !== "#" + aba) history.replaceState(null, "", location.pathname + location.search + "#" + aba);
+    return f;
   }
-  document.querySelectorAll("nav button").forEach((b) => b.onclick = () => abrir(b.dataset.aba));
-  abrir(q.get("aba") || location.hash.slice(1) || "sobre");   // aba inicial: Sobre nós
+
+  function abrir(aba, pag, secao) {
+    const ok = logado();
+    if (LEGADO[aba]) [aba, pag] = LEGADO[aba];
+    if (!(aba in NOMES)) aba = ok ? INICIO_LOGADO : "sobre";
+    if ((aba in RESTRITAS) !== ok) {                 // aba do outro modo
+      if (!ok) { pendente = aba; pedirLogin(); }     // aba restrita sem login: pede o login e abre depois
+      aba = ok ? INICIO_LOGADO : "sobre";
+    }
+    pag = GRUPOS.includes(aba) ? (pag in PAGINAS ? pag : ultima[aba] || "sobre") : null;
+    if (pag) ultima[aba] = pag;
+    atual = aba;
+    mostrarConta(ok);
+    const f = quadro(aba, pag);
+    if (!f.dataset.carregado) { f.setAttribute("src", srcDe(aba, pag, secao)); f.dataset.carregado = "1"; }
+    document.querySelectorAll("main iframe").forEach((x) => x.classList.toggle("ativa", x === f));
+    document.querySelectorAll("nav.abas button").forEach((b) => {
+      b.classList.toggle("ativa", b.dataset.aba === aba);
+      if (b.dataset.aba === aba) b.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+    subabas.hidden = !pag;
+    subabas.querySelectorAll("button").forEach((b) => b.classList.toggle("ativa", b.dataset.pagina === pag));
+    const busca = extras.toString();
+    history.replaceState(null, "", location.pathname + (busca ? "?" + busca : "") + "#" + aba + (pag ? "/" + pag : ""));
+  }
+
+  document.querySelectorAll("nav.abas button").forEach((b) => b.onclick = () => abrir(b.dataset.aba));
+  subabas.querySelectorAll("button").forEach((b) => b.onclick = () => abrir(atual, b.dataset.pagina));
+  document.getElementById("inicio").onclick = (e) => { e.preventDefault(); abrir(logado() ? INICIO_LOGADO : "sobre", "sobre"); };
+  // as páginas pedem para trocar de aba (links com data-ir); só vale para mensagens das nossas páginas
+  addEventListener("message", (e) => {
+    const d = e.data;
+    if (!d || d.tipo !== "ia-lamce-abrir") return;
+    if (![...document.querySelectorAll("main iframe")].some((f) => f.contentWindow === e.source)) return;
+    abrir(String(d.aba), d.pagina ? String(d.pagina) : null);
+  });
+  // versão pública: sem abas restritas; o botão Login é um link para a plataforma do LAMCE
+  const INICIO_LOGADO = "sobre";
+  let pendente = null;
+  function logado() { return false; }
+  function pedirLogin() {}
+  function mostrarConta() {}
+  // endereço #grupo/página (o mesmo que o site escreve ao trocar de aba)
+  function lerHash() {
+    try {
+      const [aba, pag] = decodeURIComponent(location.hash.slice(1)).split("/");
+      return [aba || "sobre", pag || null, null];
+    } catch (e) { return ["sobre", null, null]; }   // endereço malformado
+  }
+  addEventListener("hashchange", () => abrir(...lerHash()));   // #... trocado à mão, com a página aberta
+  // aba inicial: a do link direto (?aba=...) ou a do endereço (#grupo/página); sem nada, Sobre nós
+  let ini = q.get("aba") ? [q.get("aba"), q.get("pagina"), q.get("secao")] : lerHash();
+  if (ini[0] === "sobre" && ini[2] && !["sobre", "grupos", "parceiros"].includes(ini[2]) && GRUPOS.includes("rocha_digital"))
+    ini = ["rocha_digital", "sobre", ini[2]];   // links antigos, de quando o site era só do Rocha Digital
+  abrir(...ini);
 </script>
 </body>
 </html>

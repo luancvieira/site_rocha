@@ -36,8 +36,9 @@ h4.subgrupo { font-size: 1rem; font-weight: 600; color: var(--muted); margin: 18
   letter-spacing: .04em; text-transform: uppercase; border-radius: 999px; padding: 3px 12px; }
 .grade-equipe { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
 
-/* sobre nós */
+/* sobre nós e sobre o grupo */
 .lead { font-size: 1.05rem; margin: 0 0 6px; text-align: justify; hyphens: auto; }
+.lead + .lead { margin-top: 12px; }
 .grade-info { display: flex; flex-wrap: wrap; gap: 14px; }   /* a última linha se estica: sem cartão sobrando */
 .grade-info > .info-card { flex: 1 1 300px; }
 .info-card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
@@ -105,15 +106,15 @@ ul.congressos li > span:last-child { text-align: justify; }
 .post-autor strong { display: block; font-size: 1.02rem; }
 .post-autor .bio { font-size: .86rem; margin: 6px 0 0; text-align: justify; hyphens: auto; }
 
-/* rodapé: faixa de parceiros na largura toda da página (CENPES na primeira linha, em destaque) */
+/* rodapé: faixa na largura toda da página, com os parceiros (CENPES na primeira linha, em destaque) e o LinkedIn */
 .rodape { flex: none; background: #eef0f3; border-top: 1px solid #dfe2e7; padding: 30px 28px 36px; text-align: center; }
 .rodape-conteudo { max-width: 1180px; margin: 0 auto; }
 .rodape h2 { font-size: .78rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted);
   margin: 0 0 16px; }
 .parceiros { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
 .parceiros + .parceiros { margin-top: 14px; }
-.parceiros li { display: flex; flex: 0 1 250px; min-width: 190px; }
-.parceiros li.principal { flex-basis: 320px; }
+.parceiros li { display: flex; flex: 0 1 280px; min-width: 200px; }
+.parceiros li.principal { flex-basis: 460px; }
 .parceiro { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 18px 12px;
   background: #fff; border: 1px solid var(--line); border-radius: 12px; text-decoration: none; color: var(--text);
   transition: border-color .15s, box-shadow .15s; }
@@ -121,11 +122,26 @@ ul.congressos li > span:last-child { text-align: justify; }
 .parceiro:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .parceiro .logo { display: block; width: 100%; height: 72px; }
 .parceiro .logo img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.parceiro .sigla { font-weight: 700; font-size: .9rem; letter-spacing: .05em; }
-.parceiro:hover .sigla, .parceiro:focus-visible .sigla { color: var(--accent); }
+.parceiro .nome { font-size: .86rem; line-height: 1.35; }
+.parceiro .nome strong { letter-spacing: .04em; white-space: nowrap; }
+.parceiro:hover .nome strong, .parceiro:focus-visible .nome strong { color: var(--accent); }
 .principal .parceiro { border: 2px solid var(--accent); padding: 18px 24px 12px; }
 .principal .parceiro .logo { height: 56px; }
-.principal .parceiro .sigla { font-size: 1rem; }
+.principal .parceiro .nome { font-size: .92rem; }
+.rodape h2.redes-titulo { margin: 26px 0 12px; }
+.redes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.redes .pill { font-size: .9rem; padding: 6px 14px; }
+.redes .pill svg { width: 16px; height: 16px; color: #0a66c2; }
+
+/* sobre nós (geral): cartões dos grupos */
+.grade-grupos { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.grupo-card { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line);
+  border-top: 4px solid var(--accent); border-radius: 12px; padding: 16px 18px; }
+.grupo-card h3 { font-size: 1.15rem; margin: 0 0 6px; }
+.grupo-card p { flex: 1; font-size: .92rem; margin: 0; text-align: justify; hyphens: auto; }
+.pill.primaria { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.pill.primaria:hover { background: #c93d3c; border-color: #c93d3c; color: #fff; }
+.vazio { color: var(--muted); }
 
 @media (max-width: 860px) {
   .trabalho { grid-template-columns: 1fr; }

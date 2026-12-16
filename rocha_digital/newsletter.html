@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Newsletter · Rocha Digital</title>
-<link rel="stylesheet" href="style.css?v=14">
+<title>Newsletter · Rocha Digital · IA-LAMCE</title>
+<link rel="stylesheet" href="../comum/style.css?v=7dc2b8be">
 </head>
 <body>
 <div class="wrap">
@@ -32,8 +32,10 @@
 <footer class="rodape" id="parceiros">
   <div class="rodape-conteudo">
     <h2>Parceiros</h2>
-    <ul class="parceiros"><li class="principal"><a class="parceiro" href="https://petrobras.com.br/inovacao-e-tecnologia/centro-de-pesquisa" target="_blank" rel="noopener" title="Centro de Pesquisas, Desenvolvimento e Inovação Leopoldo Américo Miguez de Mello (Petrobras)"><span class="logo"><img src="img/parceiros/petrobras.svg" alt="Petrobras" width="176" height="34" loading="lazy"></span><span class="sigla">CENPES</span></a></li></ul>
-    <ul class="parceiros"><li><a class="parceiro" href="https://www.gov.br/lncc/pt-br" target="_blank" rel="noopener" title="Laboratório Nacional de Computação Científica"><span class="logo"><img src="img/parceiros/lncc.png" alt="" width="800" height="800" loading="lazy"></span><span class="sigla">LNCC</span></a></li><li><a class="parceiro" href="https://www.lrap.coppe.ufrj.br/" target="_blank" rel="noopener" title="Laboratório de Recuperação Avançada de Petróleo (COPPE/UFRJ)"><span class="logo"><img src="img/parceiros/lrap.png" alt="" width="716" height="284" loading="lazy"></span><span class="sigla">LRAP</span></a></li><li><a class="parceiro" href="http://www.nacad.ufrj.br/" target="_blank" rel="noopener" title="Núcleo Avançado de Computação de Alto Desempenho (COPPE/UFRJ)"><span class="logo"><img src="img/parceiros/nacad.png" alt="" width="554" height="72" loading="lazy"></span><span class="sigla">NACAD</span></a></li></ul>
+    <ul class="parceiros"><li class="principal"><a class="parceiro" href="https://petrobras.com.br/inovacao-e-tecnologia/centro-de-pesquisa" target="_blank" rel="noopener"><span class="logo"><img src="../comum/img/parceiros/petrobras.svg" alt="Petrobras" width="176" height="34" loading="lazy"></span><span class="nome">Centro de Pesquisas, Desenvolvimento e Inovação Leopoldo Américo Miguez de Mello – <strong>CENPES</strong></span></a></li></ul>
+    <ul class="parceiros"><li><a class="parceiro" href="https://www.gov.br/lncc/pt-br" target="_blank" rel="noopener"><span class="logo"><img src="../comum/img/parceiros/lncc.png" alt="" width="800" height="800" loading="lazy"></span><span class="nome">Laboratório Nacional de Computação Científica – <strong>LNCC</strong></span></a></li><li><a class="parceiro" href="https://www.lrap.coppe.ufrj.br/" target="_blank" rel="noopener"><span class="logo"><img src="../comum/img/parceiros/lrap.png" alt="" width="716" height="284" loading="lazy"></span><span class="nome">Laboratório de Recuperação Avançada de Petróleo – <strong>LRAP</strong></span></a></li><li><a class="parceiro" href="http://www.nacad.ufrj.br/" target="_blank" rel="noopener"><span class="logo"><img src="../comum/img/parceiros/nacad.png" alt="" width="554" height="72" loading="lazy"></span><span class="nome">Núcleo Avançado de Computação de Alto Desempenho – <strong>NACAD</strong></span></a></li></ul>
+    <h2 class="redes-titulo">Acompanhe no LinkedIn</h2>
+    <div class="redes"><a class="pill" href="https://www.linkedin.com/company/lamce/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 9.75h4V21H3zM9.75 9.75h3.8v1.54h.06c.53-1 1.83-2.05 3.77-2.05 4.03 0 4.77 2.65 4.77 6.1V21h-4v-5.02c0-1.2-.02-2.74-1.67-2.74-1.67 0-1.93 1.3-1.93 2.65V21h-4z"/></svg>LAMCE</a><a class="pill" href="https://www.linkedin.com/company/hub-digital-coppe/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 9.75h4V21H3zM9.75 9.75h3.8v1.54h.06c.53-1 1.83-2.05 3.77-2.05 4.03 0 4.77 2.65 4.77 6.1V21h-4v-5.02c0-1.2-.02-2.74-1.67-2.74-1.67 0-1.93 1.3-1.93 2.65V21h-4z"/></svg>Hub Digital COPPE</a></div>
   </div>
 </footer>
 <script>
@@ -46,6 +48,14 @@
     document.documentElement.style.scrollBehavior = "auto";   // salto direto, sem animar a página inteira
     alvo.scrollIntoView({ block: "start" });
     document.documentElement.style.scrollBehavior = "";
+  });
+  // links para outras abas (data-ir="grupo/página"): dentro do site, a página principal troca a aba sem recarregar
+  document.addEventListener("click", (e) => {
+    const a = e.target instanceof Element && e.target.closest("a[data-ir]");
+    if (!a || window.parent === window) return;
+    e.preventDefault();
+    const [aba, pagina] = a.dataset.ir.split("/");
+    window.parent.postMessage({ tipo: "ia-lamce-abrir", aba, pagina: pagina || null }, "*");
   });
 </script>
 </body>

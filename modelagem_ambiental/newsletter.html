@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Newsletter · Modelagem ambiental · IA-LAMCE</title>
+<link rel="stylesheet" href="../comum/style.css?v=7dc2b8be">
+</head>
+<body>
+<div class="wrap">
+<div class="feed">
+  <h2><em>Newsletter</em></h2>
+  <article class="post" id="postagem-1">
+  <header class="post-topo"><time datetime="2026-12-16">16/12/2026</time><span class="tag">Tag 1</span><span class="tag">Tag 2</span></header>
+  <h3 class="post-titulo">Postagem 1: título provisório</h3>
+  <figure class="post-fig"><img src="../comum/img/modelo/figura.svg" width="1200" height="800" alt="Imagem provisória"><figcaption>Crédito da imagem (provisório).</figcaption></figure>
+  <div class="post-corpo"><p>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat.</p><p>Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. <strong>Lorem ipsum</strong> dolor sit amet.</p></div>
+  
+  
+  <footer class="post-autor">
+    <img class="foto" src="../comum/img/modelo/pessoa.svg" alt="Foto de Coordenador 1" width="64" height="64">
+    <div>
+      <span class="rotulo">Autor</span>
+      <strong>Coordenador 1</strong>
+      <p class="bio">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.</p>
+      
+    </div>
+  </footer>
+</article>
+</div>
+</div>
+<footer class="rodape" id="parceiros">
+  <div class="rodape-conteudo">
+    <h2>Parceiros</h2>
+    <ul class="parceiros"><li class="principal"><a class="parceiro" href="https://petrobras.com.br/inovacao-e-tecnologia/centro-de-pesquisa" target="_blank" rel="noopener"><span class="logo"><img src="../comum/img/parceiros/petrobras.svg" alt="Petrobras" width="176" height="34" loading="lazy"></span><span class="nome">Centro de Pesquisas, Desenvolvimento e Inovação Leopoldo Américo Miguez de Mello – <strong>CENPES</strong></span></a></li></ul>
+    <ul class="parceiros"><li><a class="parceiro" href="https://www.gov.br/lncc/pt-br" target="_blank" rel="noopener"><span class="logo"><img src="../comum/img/parceiros/lncc.png" alt="" width="800" height="800" loading="lazy"></span><span class="nome">Laboratório Nacional de Computação Científica – <strong>LNCC</strong></span></a></li><li><a class="parceiro" href="https://www.lrap.coppe.ufrj.br/" target="_blank" rel="noopener"><span class="logo"><img src="../comum/img/parceiros/lrap.png" alt="" width="716" height="284" loading="lazy"></span><span class="nome">Laboratório de Recuperação Avançada de Petróleo – <strong>LRAP</strong></span></a></li><li><a class="parceiro" href="http://www.nacad.ufrj.br/" target="_blank" rel="noopener"><span class="logo"><img src="../comum/img/parceiros/nacad.png" alt="" width="554" height="72" loading="lazy"></span><span class="nome">Núcleo Avançado de Computação de Alto Desempenho – <strong>NACAD</strong></span></a></li></ul>
+    <h2 class="redes-titulo">Acompanhe no LinkedIn</h2>
+    <div class="redes"><a class="pill" href="https://www.linkedin.com/company/lamce/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 9.75h4V21H3zM9.75 9.75h3.8v1.54h.06c.53-1 1.83-2.05 3.77-2.05 4.03 0 4.77 2.65 4.77 6.1V21h-4v-5.02c0-1.2-.02-2.74-1.67-2.74-1.67 0-1.93 1.3-1.93 2.65V21h-4z"/></svg>LAMCE</a><a class="pill" href="https://www.linkedin.com/company/hub-digital-coppe/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 9.75h4V21H3zM9.75 9.75h3.8v1.54h.06c.53-1 1.83-2.05 3.77-2.05 4.03 0 4.77 2.65 4.77 6.1V21h-4v-5.02c0-1.2-.02-2.74-1.67-2.74-1.67 0-1.93 1.3-1.93 2.65V21h-4z"/></svg>Hub Digital COPPE</a></div>
+  </div>
+</footer>
+<script>
+  // link direto (index.html?aba=...&secao=<id> na página principal): salta para a seção depois de carregar tudo,
+  // sem restaurar a rolagem de visitas anteriores
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  window.addEventListener("load", () => {
+    const alvo = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (!alvo) return;
+    document.documentElement.style.scrollBehavior = "auto";   // salto direto, sem animar a página inteira
+    alvo.scrollIntoView({ block: "start" });
+    document.documentElement.style.scrollBehavior = "";
+  });
+  // links para outras abas (data-ir="grupo/página"): dentro do site, a página principal troca a aba sem recarregar
+  document.addEventListener("click", (e) => {
+    const a = e.target instanceof Element && e.target.closest("a[data-ir]");
+    if (!a || window.parent === window) return;
+    e.preventDefault();
+    const [aba, pagina] = a.dataset.ir.split("/");
+    window.parent.postMessage({ tipo: "ia-lamce-abrir", aba, pagina: pagina || null }, "*");
+  });
+</script>
+</body>
+</html>
