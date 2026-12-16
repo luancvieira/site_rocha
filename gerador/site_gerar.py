@@ -1,0 +1,1220 @@
+"""Gera o site IA-LAMCE (HTML estático) a partir do conteúdo em conteudo/ (JSON) e imagens/.
+
+Uso, na raiz do repositório:   python gerador/site_gerar.py [--saida _site]
+No GitHub, o workflow .github/workflows/publicar.yml roda este gerador a cada alteração no repositório e publica o
+resultado no GitHub Pages. As alterações podem vir do editor (admin/, pelo navegador) ou de commits feitos à mão.
+
+Onde fica cada coisa (no repositório)
+  conteudo/geral.json          título, Sobre nós, grupos (nome e resumo do cartão), parceiros e LinkedIn do rodapé
+  conteudo/<grupo>.json        página de cada grupo: descrição, expertise, equipe, produção e newsletter
+  imagens/<grupo>/             equipe/ (fotos), artigos/ (figuras) e newsletter/ (imagens das postagens)
+  imagens/comum/               parceiros/ (logos) e modelo/ (imagens provisórias)
+  admin/                       editor pelo navegador (vai para o site como está)
+  gerador/site_gerar.py        este arquivo: monta as páginas, o menu e o estilo
+
+O que sai (na pasta de saída)
+  index.html                   menu: Sobre nós e uma aba por grupo (sub-abas Sobre o grupo, Equipe e Newsletter);
+                               à direita, o botão Login, que abre login/index.html
+  login/index.html             opções de acesso: dados do Rocha Digital e os editores (admin geral e de cada grupo)
+  sobre/index.html             Sobre nós (geral), com os cartões dos grupos
+  <grupo>/index.html, equipe.html e newsletter.html
+  comum/style.css e comum/img/ estilo e imagens comuns; <grupo>/img/ imagens do grupo
+  admin/                       editor
+
+Textos: nos campos de texto corrido (descrição, Sobre nós, expertise, parágrafos e créditos), **negrito**,
+*itálico* e [texto](https://link) viram HTML. Nomes, títulos, bios e abstracts saem como estão.
+O site gerado é estático: abre com duplo clique em index.html, sem Python.
+
+O site completo do grupo Rocha Digital (com abas restritas e login próprio) é gerado fora do repositório, chamando
+gerar() com o parâmetro completo (ver site_gerar.py na pasta registro do projeto).
+"""
+import argparse
+import hashlib
+import html
+import json
+import re
+import shutil
+import struct
+import sys
+import unicodedata
+from datetime import datetime, timezone
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parent.parent
+# páginas de cada grupo: chave -> (arquivo, rótulo da sub-aba)
+PAGINAS = {"sobre": ("index.html", "Sobre o grupo"), "equipe": ("equipe.html", "Equipe"),
+           "newsletter": ("newsletter.html", "Newsletter")}
+FOTO_PADRAO = "../comum/img/modelo/pessoa.svg"   # membro sem foto
+RESERVADOS = {"sobre", "login", "admin", "comum", "img", "index", "geral"}   # não podem ser id de grupo
+esc = html.escape
+
+
+# ---------------- leitura do conteúdo ----------------
+def slug(texto):
+    t = unicodedata.normalize("NFKD", texto or "").encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "_", t).strip("_")
+
+
+def pid(p):
+    """id do membro (usado nas citações e no autor das postagens): o campo id ou, sem ele, o nome."""
+    return p.get("id") or slug(p.get("nome", ""))
+
+
+class Grupo:
+    """Um grupo: id, nome e resumo vêm de geral.json; o resto, de conteudo/<id>.json (o que faltar fica vazio)."""
+
+    def __init__(self, info, dados):
+        self.id, self.nome, self.resumo = info["id"], info.get("nome") or info["id"], info.get("resumo", "")
+        self.descricao = dados.get("descricao", "")
+        self.expertise = [x for x in dados.get("expertise", []) if x.get("titulo")]
+        c = dados.get("coordenador") or {}
+        self.coordenador = c if c.get("nome") else None
+        self.equipe = [p for p in dados.get("equipe", []) if p.get("nome")]
+        self.artigos = [a for a in dados.get("artigos", []) if a.get("titulo")]
+        self.revisao = [a for a in dados.get("revisao", []) if a.get("titulo")]
+        self.completos = [a for a in dados.get("completos", []) if a.get("titulo")]
+        self.resumos = [r for r in dados.get("resumos", []) if r.get("titulo")]
+        self.postagens = [p for p in dados.get("postagens", []) if p.get("titulo")]
+        self.links_extra = {}   # links só do site completo, por id do trabalho
+
+    def pessoas(self):
+        return ([self.coordenador] if self.coordenador else []) + self.equipe
+
+    def membro(self, mid):
+        return next((p for p in self.pessoas() if pid(p) == mid), None) if mid else None
+
+
+def ler_json(caminho):
+    with open(caminho, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def carregar(conteudo):
+    geral = ler_json(conteudo / "geral.json")
+    grupos, vistos = [], set()
+    for info in geral.get("grupos", []):
+        gid = info.get("id", "")
+        if not re.fullmatch(r"[a-z0-9_]+", gid) or gid in RESERVADOS or gid in vistos:
+            print(f"  AVISO: grupo ignorado, id inválido ou repetido: {gid!r}")
+            continue
+        vistos.add(gid)
+        arq = conteudo / f"{gid}.json"
+        grupos.append(Grupo(info, ler_json(arq) if arq.exists() else {}))
+    return geral, grupos
+
+
+# ---------------- texto ----------------
+def formatar(texto):
+    """Texto -> HTML: escapa e transforma **negrito**, *itálico* e [texto](https://link)."""
+    t = esc(texto or "")
+    t = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r'<a href="\2" target="_blank" rel="noopener">\1</a>', t)
+    t = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", t)
+    t = re.sub(r"(?<![\w*])\*(?=\S)(.+?)(?<=\S)\*(?![\w*])", r"<em>\1</em>", t)
+    return t
+
+
+def paragrafos(textos, classe="lead"):
+    if isinstance(textos, str):
+        textos = [textos]
+    return "".join(f'<p class="{classe}">{formatar(t)}</p>' for t in textos if t and t.strip())
+
+
+def ordem_alfabetica(p):
+    """Ordem alfabética pelo nome como aparece no site, sem acentos (Júlio fica entre Carlos e Lizianne)."""
+    return unicodedata.normalize("NFKD", p["nome"]).encode("ascii", "ignore").decode().lower()
+
+
+def dimensoes(caminho):
+    """(largura, altura) da imagem, lida do cabeçalho do arquivo (PNG, JPEG, GIF, WebP ou SVG), sem bibliotecas externas.
+    O navegador reserva o espaço antes de carregar, e o link direto para uma seção não desloca."""
+    try:
+        d = Path(caminho).read_bytes()
+    except OSError:
+        return None
+    try:
+        if d[:8] == b"\x89PNG\r\n\x1a\n":
+            return struct.unpack(">II", d[16:24])
+        if d[:6] in (b"GIF87a", b"GIF89a"):
+            return struct.unpack("<HH", d[6:10])
+        if d[:4] == b"RIFF" and d[8:12] == b"WEBP":
+            tipo = d[12:16]
+            if tipo == b"VP8 ":
+                w, h = struct.unpack("<HH", d[26:30])
+                return w & 0x3FFF, h & 0x3FFF
+            if tipo == b"VP8L":
+                b = int.from_bytes(d[21:25], "little")
+                return (b & 0x3FFF) + 1, ((b >> 14) & 0x3FFF) + 1
+            if tipo == b"VP8X":
+                return int.from_bytes(d[24:27], "little") + 1, int.from_bytes(d[27:30], "little") + 1
+            return None
+        if d[:2] == b"\xff\xd8":   # JPEG: procura o marcador SOF (início do quadro), que traz altura e largura
+            i = 2
+            while i + 9 < len(d):
+                if d[i] != 0xFF:
+                    i += 1
+                    continue
+                m = d[i + 1]
+                if m == 0xFF:
+                    i += 1
+                elif m in (0x01, 0xD8) or 0xD0 <= m <= 0xD7:
+                    i += 2
+                elif 0xC0 <= m <= 0xCF and m not in (0xC4, 0xC8, 0xCC):
+                    h, w = struct.unpack(">HH", d[i + 5:i + 9])
+                    return w, h
+                else:
+                    i += 2 + struct.unpack(">H", d[i + 2:i + 4])[0]
+            return None
+        tag = re.search(r"<svg\b[^>]*>", d[:8192].decode("utf-8", "ignore"))
+        if tag:
+            w = re.search(r'\swidth="([\d.]+)(?:px)?"', tag.group(0))
+            h = re.search(r'\sheight="([\d.]+)(?:px)?"', tag.group(0))
+            if w and h:
+                return round(float(w.group(1))), round(float(h.group(1)))
+            vb = re.search(r'\sviewBox="[\d.-]+[ ,]+[\d.-]+[ ,]+([\d.]+)[ ,]+([\d.]+)"', tag.group(0))
+            if vb:
+                return round(float(vb.group(1))), round(float(vb.group(2)))
+    except (struct.error, ValueError, IndexError):
+        pass
+    return None
+
+
+def img(valor, pasta):
+    """Nome de arquivo -> img/<pasta>/<nome>. Com "/" no valor, o caminho vale como está (relativo à pasta do grupo)."""
+    return valor if "/" in valor else f"img/{pasta}/{valor}"
+
+
+def foto(p):
+    return img(p["foto"], "equipe") if p.get("foto") else FOTO_PADRAO
+
+
+# ---------------- pedaços das páginas ----------------
+ICO_LATTES = ('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6z" fill="none" stroke="currentColor" '
+              'stroke-width="2" stroke-linejoin="round"/><path d="M9 12h8M9 16h8M9 8h4" stroke="currentColor" stroke-width="2"/></svg>')
+ICO_LINKEDIN = ('<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 '
+                '9.75h4V21H3zM9.75 9.75h3.8v1.54h.06c.53-1 1.83-2.05 3.77-2.05 4.03 0 4.77 2.65 4.77 6.1V21h-4v-5.02c0-1.2-.02-2.74-1.67-2.74'
+                '-1.67 0-1.93 1.3-1.93 2.65V21h-4z"/></svg>')
+ICO_GITHUB = ('<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 '
+              '6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15'
+              '-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87'
+              '.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82'
+              ' 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01'
+              ' 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>')
+ICO_PESSOA = ('<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" '
+              'stroke-width="2"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="none" stroke="currentColor" '
+              'stroke-width="2" stroke-linecap="round"/></svg>')
+ICO_SAIR = ('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h9" fill="none" '
+            'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>')
+
+
+def pill(rot, url, alvo="_blank"):
+    """Link em formato de pílula; links do GitHub ganham o ícone."""
+    ico = ICO_GITHUB if "github." in url else ""
+    rel = ' rel="noopener"' if alvo == "_blank" else ""
+    return f'<a class="pill" href="{esc(url)}" target="{esc(alvo)}"{rel}>{ico}{esc(rot)}</a>'
+
+
+def link_aba(rot, aba, pagina=None, classe="pill"):
+    """Link para outra aba do site: dentro do site, troca a aba sem recarregar; fora dele, abre o index.html."""
+    destino = aba + (f"/{pagina}" if pagina else "")
+    href = f"../index.html?aba={aba}" + (f"&pagina={pagina}" if pagina else "")
+    return f'<a class="{classe}" href="{esc(href)}" target="_top" data-ir="{esc(destino)}">{esc(rot)}</a>'
+
+
+def info_card(titulo, texto):
+    return f'<article class="info-card"><h4>{esc(titulo)}</h4><p>{formatar(texto)}</p></article>'
+
+
+def autores_html(g, autores, sep=", "):
+    """Autores; os da equipe (campo membro) em negrito e com o cartão da pessoa ao passar o mouse (ou tocar)."""
+    partes = []
+    for a in autores:
+        m = g.membro(a.get("membro"))
+        partes.append(f'<strong class="autor-equipe" tabindex="0" data-p="{esc(pid(m))}">{esc(a["nome"])}</strong>'
+                      if m else esc(a["nome"]))
+    return sep.join(partes)
+
+
+def links_pessoa(p):
+    out = []
+    if p.get("lattes"):
+        out.append(f'<a class="pill" href="{esc(p["lattes"])}" target="_blank" rel="noopener">{ICO_LATTES}Lattes</a>')
+    if p.get("linkedin"):
+        out.append(f'<a class="pill" href="{esc(p["linkedin"])}" target="_blank" rel="noopener">{ICO_LINKEDIN}LinkedIn</a>')
+    return f'<div class="links">{"".join(out)}</div>' if out else ""
+
+
+def card_pessoa(p):
+    return f'''<article class="pessoa" id="p-{esc(pid(p))}">
+  <div class="topo"><img class="foto" src="{esc(foto(p))}" alt="Foto de {esc(p["nome"])}" width="88" height="88">
+    <h3>{esc(p["nome"])}</h3></div>
+  <p class="bio">{esc(p.get("bio", ""))}</p>
+  {links_pessoa(p)}
+</article>'''
+
+
+def card_trabalho(g, a, saida):
+    itens = [l for l in a.get("links", []) + g.links_extra.get(a.get("id"), []) if l.get("url")]
+    doi = (a.get("doi") or "").strip()
+    links = ([pill(f"DOI {doi}", f"https://doi.org/{doi}")] if doi else []) + [
+        pill(l.get("rotulo") or l["url"], l["url"], l.get("alvo") or "_blank") for l in itens]
+    url_titulo = f"https://doi.org/{doi}" if doi else (itens[0]["url"] if itens else None)
+    titulo = (f'<a href="{esc(url_titulo)}" target="_blank" rel="noopener">{esc(a["titulo"])}</a>' if url_titulo
+              else esc(a["titulo"]))
+    if a.get("figura"):
+        src = img(a["figura"], "artigos")
+        wh = dimensoes(saida / g.id / src)
+        tam = f' width="{wh[0]}" height="{wh[1]}"' if wh else ""
+        figura = (f'<figure class="fig"><a href="{esc(src)}" target="_blank"><img src="{esc(src)}"{tam} '
+                  f'alt="Figura de exemplo: {esc(a["titulo"])}"></a>'
+                  f'<figcaption>{formatar(a.get("credito") or "")}</figcaption></figure>')
+    else:
+        figura = ""   # sem figura: o card usa a largura toda
+    resumo = (a.get("abstract") or "").strip()
+    if resumo:
+        en = (a.get("idioma") or "en") == "en"
+        lang = ' lang="en"' if en else ""
+        texto = (f'<details class="resumo" open><summary>{"Abstract" if en else "Resumo"}</summary>'
+                 f'<p{lang}>{esc(resumo)}</p></details>')
+    else:
+        texto = ""
+    classe = "trabalho" if figura else "trabalho sem-fig"
+    return f'''<article class="{classe}" id="{esc(a.get("id") or slug(a["titulo"]))}">
+  {figura}
+  <div class="corpo">
+    <p class="meta"><span class="ano">{esc(str(a.get("ano", "")))}</span> {esc(a.get("veiculo", ""))}</p>
+    <h3>{titulo}</h3>
+    <p class="autores">{autores_html(g, a.get("autores", []))}</p>
+    <div class="links">{"".join(links)}</div>
+    {texto}
+  </div>
+</article>'''
+
+
+def item_congresso(g, r):
+    ano, autores = esc(str(r.get("ano", ""))), r.get("autores", [])
+    doi = (r.get("doi") or "").strip()
+    d = f' <a href="https://doi.org/{esc(doi)}" target="_blank" rel="noopener">DOI {esc(doi)}</a>' if doi else ""
+    ponto = "" if autores and autores[-1]["nome"].endswith(".") else "."   # "EVSUKOFF, A. G." já termina em ponto
+    return (f'<li><span class="ano">{ano}</span> <span>{autores_html(g, autores, "; ")}{ponto} {esc(r["titulo"])}. '
+            f'<em>{esc(r.get("evento", ""))}</em>, {ano}.{d}</span></li>')
+
+
+def post_html(g, p):
+    m = g.membro(p.get("autor"))
+    if not m:
+        print(f'  AVISO: {g.id}: o autor da postagem {p.get("titulo")!r} não está na equipe')
+    im = p.get("imagem") or {}
+    figura = ""
+    if im.get("arquivo"):
+        tam = f' width="{im["largura"]}" height="{im["altura"]}"' if im.get("largura") and im.get("altura") else ""
+        figura = (f'<figure class="post-fig"><img src="{esc(img(im["arquivo"], "newsletter"))}"{tam} '
+                  f'alt="{esc(im.get("alt", ""))}"><figcaption>{formatar(im.get("credito", ""))}</figcaption></figure>')
+    tags = "".join(f'<span class="tag">{esc(t)}</span>' for t in p.get("tags", []) if t)
+    corpo = "".join(f"<p>{formatar(par)}</p>" for par in p.get("paragrafos", []) if par and par.strip())
+    prazos = ""
+    if p.get("prazos"):
+        itens = "".join(f'<dt>{esc(x.get("data", ""))}</dt><dd>{esc(x.get("texto", ""))}</dd>' for x in p["prazos"])
+        prazos = f'<div class="prazos"><h4>Datas importantes</h4><dl>{itens}</dl></div>'
+    links = "".join(pill(l.get("rotulo") or l["url"], l["url"]) for l in p.get("links", []) if l.get("url"))
+    bloco_links = f'<div class="links">{links}</div>' if links else ""
+    data = p.get("data", "")
+    dma = re.fullmatch(r"(\d{2})/(\d{2})/(\d{4})", data)
+    quando = f'<time datetime="{dma.group(3)}-{dma.group(2)}-{dma.group(1)}">{esc(data)}</time>' if dma else f"<time>{esc(data)}</time>"
+    autor = f'''<footer class="post-autor">
+    <img class="foto" src="{esc(foto(m))}" alt="Foto de {esc(m["nome"])}" width="64" height="64">
+    <div>
+      <span class="rotulo">Autor</span>
+      <strong>{esc(m["nome"])}</strong>
+      <p class="bio">{esc(m.get("bio", ""))}</p>
+      {links_pessoa(m)}
+    </div>
+  </footer>''' if m else ""
+    return f'''<article class="post" id="{esc(p.get("id") or slug(p["titulo"]))}">
+  <header class="post-topo">{quando}{tags}</header>
+  <h3 class="post-titulo">{esc(p["titulo"])}</h3>
+  {figura}
+  <div class="post-corpo">{corpo}</div>
+  {prazos}
+  {bloco_links}
+  {autor}
+</article>'''
+
+
+def rodape(geral):
+    """Rodapé de todas as páginas: faixa na largura toda com os parceiros (logo e "nome completo – SIGLA") e o LinkedIn.
+    Os parceiros em destaque ficam na primeira linha; os demais, na de baixo."""
+    def cartao(p, principal):
+        classe = ' class="principal"' if principal else ""
+        logo = ""
+        if p.get("logo"):
+            tam = f' width="{p["largura"]}" height="{p["altura"]}"' if p.get("largura") and p.get("altura") else ""
+            src = p["logo"] if "/" in p["logo"] else f'../comum/img/parceiros/{p["logo"]}'
+            logo = f'<span class="logo"><img src="{esc(src)}" alt="{esc(p.get("alt", ""))}"{tam} loading="lazy"></span>'
+        nome = f'<span class="nome">{esc(p.get("nome", ""))} – <strong>{esc(p.get("sigla", ""))}</strong></span>'
+        if p.get("url"):
+            return f'<li{classe}><a class="parceiro" href="{esc(p["url"])}" target="_blank" rel="noopener">{logo}{nome}</a></li>'
+        return f'<li{classe}><div class="parceiro">{logo}{nome}</div></li>'
+    parceiros = [p for p in geral.get("parceiros", []) if p.get("sigla") or p.get("nome")]
+    linhas = [[p for p in parceiros if p.get("destaque")], [p for p in parceiros if not p.get("destaque")]]
+    blocos = "\n    ".join('<ul class="parceiros">' + "".join(cartao(p, i == 0 and linhas[1] != linha) for p in linha) + "</ul>"
+                           for i, linha in enumerate(linhas) if linha)
+    redes = "".join(f'<a class="pill" href="{esc(l["url"])}" target="_blank" rel="noopener">{ICO_LINKEDIN}{esc(l["rotulo"])}</a>'
+                    for l in geral.get("linkedin", []) if l.get("url"))
+    partes = []
+    if blocos:
+        partes.append(f"<h2>Parceiros</h2>\n    {blocos}")
+    if redes:
+        partes.append(f'<h2 class="redes-titulo">Acompanhe no LinkedIn</h2>\n    <div class="redes">{redes}</div>')
+    if not partes:
+        return ""
+    conteudo = "\n    ".join(partes)
+    return f'''<footer class="rodape" id="parceiros">
+  <div class="rodape-conteudo">
+    {conteudo}
+  </div>
+</footer>'''
+
+
+# ---------------- páginas ----------------
+def pagina_geral(geral, grupos):
+    """Sobre nós (geral): texto de abertura e um cartão por grupo."""
+    cartoes = "".join(f'''
+    <article class="grupo-card">
+      <h3>{esc(g.nome)}</h3>
+      <p>{formatar(g.resumo)}</p>
+      <div class="links">{link_aba("Conhecer o grupo", g.id, classe="pill primaria")}{link_aba("Equipe", g.id, "equipe")}{link_aba("Newsletter", g.id, "newsletter")}</div>
+    </article>''' for g in grupos)
+    return f'''<section id="sobre">
+  <h2>Sobre nós</h2>
+  {paragrafos(geral.get("sobre", []))}
+</section>
+<section id="grupos">
+  <h3 class="grupo">Grupos de pesquisa</h3>
+  <div class="grade-grupos">{cartoes}
+  </div>
+</section>'''
+
+
+def pagina_grupo(g, saida):
+    """Sobre o grupo: descrição, expertise e produção bibliográfica (cada parte só aparece se tiver conteúdo)."""
+    producao = []
+    if g.artigos:
+        producao.append('<h3 class="grupo">Artigos em periódicos</h3>' + "".join(card_trabalho(g, a, saida) for a in g.artigos))
+    if g.revisao:
+        producao.append('<h3 class="grupo">Artigos sob revisão de pares</h3>'
+                        + "".join(card_trabalho(g, a, saida) for a in g.revisao))
+    if g.completos or g.resumos:
+        bloco = '<h3 class="grupo">Trabalhos em congressos</h3>'
+        if g.completos:
+            rot = "Trabalho completo" if len(g.completos) == 1 else "Trabalhos completos"
+            bloco += f'<h4 class="subgrupo">{rot}</h4>' + "".join(card_trabalho(g, a, saida) for a in g.completos)
+        if g.resumos:
+            bloco += ('<h4 class="subgrupo">Resumos apresentados</h4><ul class="congressos">'
+                      + "".join(item_congresso(g, r) for r in g.resumos) + "</ul>")
+        producao.append(bloco)
+    secoes = ([("expertise", "Expertise")] if g.expertise else []) + ([("producao", "Produção bibliográfica")] if producao else [])
+    nav = ('<nav class="sub" aria-label="Seções">' + "".join(f'<a href="#{i}">{r}</a>' for i, r in secoes) + "</nav>"
+           if secoes else "")
+    expertise = (f'''<section id="expertise">
+  <h3 class="grupo">Expertise</h3>
+  <div class="grade-info">{"".join(info_card(x["titulo"], x.get("texto", "")) for x in g.expertise)}</div>
+</section>''' if g.expertise else "")
+    prod = (f'''<section id="producao">
+  <h2>Produção bibliográfica</h2>
+  {"".join(producao)}
+</section>''' if producao else "")
+    descricao = paragrafos(g.descricao) or '<p class="vazio">Em breve.</p>'
+    return f'''{nav}
+<section id="sobre">
+  <h2>{esc(g.nome)}</h2>
+  {descricao}
+</section>
+{expertise}
+{prod}'''
+
+
+def pagina_equipe(g):
+    c = g.coordenador
+    coord = f'''<article class="pessoa coord" id="p-{esc(pid(c))}">
+  <img class="foto" src="{esc(foto(c))}" alt="Foto de {esc(c["nome"])}" width="150" height="150">
+  <div>
+    <span class="selo">{esc(c.get("papel") or "Coordenador")}</span>
+    <h3>{esc(c["nome"])}</h3>
+    <p class="bio">{esc(c.get("bio", ""))}</p>
+    {links_pessoa(c)}
+  </div>
+</article>''' if c else ""
+    membros = "".join(card_pessoa(p) for p in sorted(g.equipe, key=ordem_alfabetica))
+    vazio = "" if (c or membros) else '<p class="vazio">Em breve.</p>'
+    return f'''<section id="equipe">
+  <h2>Equipe</h2>
+  {coord}{vazio}
+  <div class="grade-equipe">
+    {membros}
+  </div>
+</section>'''
+
+
+def pagina_newsletter(g):
+    posts = "".join(post_html(g, p) for p in g.postagens) or '<p class="vazio">Ainda não há postagens.</p>'
+    return f'''<div class="feed">
+  <h2><em>Newsletter</em></h2>
+  {posts}
+</div>'''
+
+
+def pagina_login(geral, grupos, completo):
+    """Login: acesso aos dados do Rocha Digital e aos editores do site (admin geral e um por grupo)."""
+    if completo:   # site completo: o cartão de dados abre o login das abas restritas; os editores são os publicados
+        dados = '<a class="login-card dados" href="../index.html?login=dados" target="_top" data-login="dados">'
+        base, alvo = completo.get("admin_url") or "", ' target="_blank" rel="noopener"'
+    else:
+        dados = f'<a class="login-card dados" href="{esc(geral.get("login_dados") or "#")}" target="_top">'
+        base, alvo = "../admin/", ' target="_top"'
+
+    def admin(papel, titulo, texto):
+        return (f'<a class="login-card" href="{esc(base)}?papel={papel}"{alvo}><span class="rotulo">Edição</span>'
+                f'<h3>{esc(titulo)}</h3><p>{esc(texto)}</p></a>')
+    cartoes = [admin("geral", "Admin geral", "Sobre nós, grupos e rodapé do site.")]
+    cartoes += [admin(g.id, f"Admin {g.nome}", "Descrição, equipe, produção bibliográfica e newsletter do grupo.")
+                for g in grupos]
+    return f'''<section id="login">
+  <h2>Login</h2>
+  <h3 class="grupo">Dados</h3>
+  <div class="grade-login">
+    {dados}<span class="rotulo">Dados</span><h3>Dados Rocha Digital</h3><p>Acesso aos dados do grupo Rocha Digital.</p></a>
+  </div>
+  <h3 class="grupo">Edição do site</h3>
+  <div class="grade-login">
+    {"".join(cartoes)}
+  </div>
+</section>'''
+
+
+def cartao_autor(g):
+    """Dados da equipe para o cartão que aparece sobre o nome dos autores (a Equipe é outra página)."""
+    dados = {pid(p): {"nome": p["nome"], "foto": foto(p), "bio": p.get("bio", ""), "selo": p.get("papel")}
+             for p in g.pessoas()}
+    dados_js = json.dumps(dados, ensure_ascii=False).replace("</", "<\\/")
+    return f'<div id="cartao-autor" role="tooltip" hidden></div>\n<script>\n  window.EQUIPE = {dados_js};\n{CARTAO_JS}</script>\n'
+
+
+SCRIPT_PAGINA = """<script>
+  // link direto (index.html?aba=...&secao=<id> na página principal): salta para a seção depois de carregar tudo,
+  // sem restaurar a rolagem de visitas anteriores
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  window.addEventListener("load", () => {
+    const alvo = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (!alvo) return;
+    document.documentElement.style.scrollBehavior = "auto";   // salto direto, sem animar a página inteira
+    alvo.scrollIntoView({ block: "start" });
+    document.documentElement.style.scrollBehavior = "";
+  });
+  // links para outras abas (data-ir="grupo/página") e o login dos dados (data-login): dentro do site, a página
+  // principal faz a troca sem recarregar
+  document.addEventListener("click", (e) => {
+    const a = e.target instanceof Element && e.target.closest("a[data-ir], a[data-login]");
+    if (!a || window.parent === window) return;
+    e.preventDefault();
+    if (a.dataset.login) { window.parent.postMessage({ tipo: "ia-lamce-login-dados" }, "*"); return; }
+    const [aba, pagina] = a.dataset.ir.split("/");
+    window.parent.postMessage({ tipo: "ia-lamce-abrir", aba, pagina: pagina || null }, "*");
+  });
+</script>"""
+
+
+def pagina(geral, titulo, corpo, css_v, scripts=""):
+    return f'''<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{esc(titulo)} · {esc(geral.get("titulo", "IA-LAMCE"))}</title>
+<link rel="stylesheet" href="../comum/style.css?v={css_v}">
+</head>
+<body>
+<div class="wrap">
+{corpo}
+</div>
+{rodape(geral)}
+{scripts}{SCRIPT_PAGINA}
+</body>
+</html>
+'''
+
+
+# ---------------- página principal (menu, iframes e login) ----------------
+SHELL_CSS = """  html, body { margin: 0; height: 100%; font-family: "Source Sans 3", "Segoe UI", Roboto, Arial, sans-serif; color: #262730; }
+  body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+  header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "titulo abas conta";
+    align-items: end; column-gap: 22px; padding: 10px 22px 0; border-bottom: 1px solid #e3e5e9; background: #fff; flex: none; }
+  header h1 { grid-area: titulo; font-size: 1.15rem; margin: 0 8px 10px 0; font-weight: 700; white-space: nowrap; }
+  header h1 a { color: inherit; text-decoration: none; }
+  nav.abas { grid-area: abas; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  nav.abas::-webkit-scrollbar { display: none; }
+  nav.abas button { flex: none; border: none; background: none; font: inherit; font-size: 1rem; padding: 8px 14px 10px;
+    cursor: pointer; color: #262730; border-bottom: 3px solid transparent; white-space: nowrap; }
+  nav.abas button:hover { color: #e34948; }
+  nav.abas button.ativa { color: #e34948; border-bottom-color: #e34948; }
+  /* sub-abas do grupo aberto: Sobre o grupo, Equipe e Newsletter */
+  nav.subabas { flex: none; display: flex; gap: 8px; padding: 8px 22px; background: #f7f8fa; border-bottom: 1px solid #e3e5e9;
+    overflow-x: auto; scrollbar-width: none; }
+  nav.subabas::-webkit-scrollbar { display: none; }
+  nav.subabas[hidden] { display: none; }
+  nav.subabas button { flex: none; font: inherit; font-size: .92rem; padding: 4px 14px; border: 1px solid #e3e5e9;
+    border-radius: 999px; background: #fff; color: #262730; cursor: pointer; white-space: nowrap; }
+  nav.subabas button:hover { border-color: #e34948; color: #e34948; }
+  nav.subabas button.ativa { background: #e34948; border-color: #e34948; color: #fff; }
+  .conta { grid-area: conta; align-self: center; padding-bottom: 4px; }
+  .conta a, .conta button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #e3e5e9; border-radius: 999px;
+    background: #fff; color: #262730; font: inherit; font-size: .95rem; padding: 6px 14px; cursor: pointer;
+    text-decoration: none; white-space: nowrap; }
+  .conta a:hover, .conta button:hover { border-color: #e34948; color: #e34948; }
+  .conta button[hidden] { display: none; }
+  .conta button.ativa { border-color: #e34948; color: #e34948; }
+  .conta svg { width: 16px; height: 16px; }
+  main { flex: 1; position: relative; min-height: 0; }
+  /* páginas inativas ficam invisíveis mas com o tamanho da janela, para os gráficos acompanharem o redimensionamento */
+  main iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; visibility: hidden; }
+  main iframe.ativa { visibility: visible; }
+  @media (max-width: 640px) {
+    header { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "titulo conta" "abas abas"; column-gap: 8px;
+      padding: 8px 10px 0; }
+    header h1 { font-size: 1.05rem; margin: 0 0 2px 4px; align-self: center; }
+    .conta { padding-bottom: 0; }
+    .conta a, .conta button { font-size: .88rem; padding: 4px 11px; }
+    nav.abas button { font-size: .95rem; padding: 7px 10px 9px; }
+    /* as abas não cabem lado a lado: a linha rola para o lado, e as bordas esmaecidas mostram que há mais */
+    nav.abas { -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+      mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); }
+    nav.subabas { padding: 7px 10px; gap: 6px; }
+    nav.subabas button { font-size: .88rem; padding: 3px 12px; }
+  }
+"""
+
+SHELL_CSS_LOGIN = """  /* sem login: Sobre nós e os grupos; com login: só as abas restritas */
+  body:not(.logado) nav.abas button.restrita, body.logado nav.abas button.publica { display: none; }
+  dialog { border: 1px solid #e3e5e9; border-radius: 14px; padding: 22px 24px; width: min(360px, calc(100vw - 32px));
+    box-sizing: border-box; box-shadow: 0 18px 48px rgba(0, 0, 0, .22); color: #262730; }
+  dialog::backdrop { background: rgba(20, 22, 28, .45); }
+  dialog h2 { margin: 0 0 14px; font-size: 1.25rem; }
+  dialog label { display: block; font-size: .9rem; font-weight: 600; margin-bottom: 12px; }
+  dialog input { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px 10px; font: inherit;
+    font-weight: 400; border: 1px solid #c9ccd3; border-radius: 8px; }
+  dialog input:focus { outline: 2px solid #e34948; outline-offset: 0; border-color: #e34948; }
+  .erro { color: #c0392b; font-size: .88rem; margin: -4px 0 10px; }
+  .acoes { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+  .acoes button { font: inherit; border-radius: 999px; padding: 7px 16px; cursor: pointer; border: 1px solid #e3e5e9;
+    background: #fff; color: #262730; }
+  .acoes button.primario { background: #e34948; border-color: #e34948; color: #fff; font-weight: 600; }
+"""
+
+DIALOGO_LOGIN = """<dialog id="dlg-login" aria-labelledby="dlg-titulo">
+  <form id="form-login">
+    <h2 id="dlg-titulo">Login</h2>
+    <label>Usuário<input id="login-usuario" name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+    <label>Senha<input id="login-senha" name="senha" type="password" autocomplete="current-password" required></label>
+    <p id="login-erro" class="erro" hidden>Usuário ou senha incorretos.</p>
+    <div class="acoes"><button type="button" id="login-cancelar">Cancelar</button><button type="submit" class="primario">Entrar</button></div>
+  </form>
+</dialog>
+"""
+
+SHELL_JS = """  // Cada página é um HTML estático independente, aberto num iframe (funciona com duplo clique, sem servidor).
+  // Links diretos: ?aba=<grupo>&pagina=equipe (ou newsletter)&secao=<id da seção>  ·  ?aba=sobre  ·  ?aba=login
+  // Gerado por gerador/site_gerar.py (não edite aqui: mude o conteúdo e gere de novo).
+  const NOMES = @@NOMES@@;          // aba -> nome
+  const GRUPOS = @@GRUPOS@@;        // abas que são grupos
+  const PAGINAS = @@PAGINAS@@;      // sub-aba -> [arquivo, rótulo]
+  const RESTRITAS = @@RESTRITAS@@;  // abas que pedem login -> página
+  const EXTRAS = @@EXTRAS@@;        // abas que recebem os demais parâmetros do endereço -> valores padrão
+  const LEGADO = { equipe: ["rocha_digital", "equipe"], newsletter: ["rocha_digital", "newsletter"] };   // links antigos
+  const VERSAO = "@@VERSAO@@";   // muda quando o conteúdo muda, para o navegador não usar páginas antigas do cache
+  const q = new URLSearchParams(location.search);
+  const extras = new URLSearchParams(q);
+  ["aba", "pagina", "secao", "login"].forEach((k) => extras.delete(k));   // ficam só os do visualizador
+  const subabas = document.getElementById("subabas");
+  const btnLogin = document.getElementById("btn-login");
+  const ultima = {};   // última sub-aba aberta em cada grupo
+  let atual = null;
+
+  function caminho(aba, pag) {
+    if (aba === "sobre") return "sobre/index.html";
+    if (aba === "login") return "login/index.html";
+    if (GRUPOS.includes(aba)) return aba + "/" + PAGINAS[pag][0];
+    return RESTRITAS[aba];
+  }
+  function srcDe(aba, pag, secao) {
+    const p = new URLSearchParams();
+    if (aba in EXTRAS) (extras.toString() ? extras : new URLSearchParams(EXTRAS[aba])).forEach((v, k) => p.set(k, v));
+    p.set("v", VERSAO);
+    return caminho(aba, pag) + "?" + p.toString() + (secao ? "#" + encodeURIComponent(secao) : "");
+  }
+  function quadro(aba, pag) {   // o iframe da página (criado só quando ela abre pela primeira vez)
+    const id = "q-" + aba + (pag ? "-" + pag : "");
+    let f = document.getElementById(id);
+    if (!f) {
+      f = document.createElement("iframe");
+      f.id = id;
+      f.title = NOMES[aba] + (pag ? ": " + PAGINAS[pag][1] : "");
+      document.querySelector("main").append(f);
+    }
+    return f;
+  }
+
+  function abrir(aba, pag, secao) {
+    const ok = logado();
+    if (LEGADO[aba]) [aba, pag] = LEGADO[aba];
+    if (!(aba in NOMES)) aba = ok ? INICIO_LOGADO : "sobre";
+    if ((aba in RESTRITAS) !== ok) {                 // aba do outro modo
+      if (!ok) { pendente = aba; pedirLogin(); }     // aba restrita sem login: pede o login e abre depois
+      aba = ok ? INICIO_LOGADO : "sobre";
+    }
+    pag = GRUPOS.includes(aba) ? (pag in PAGINAS ? pag : ultima[aba] || "sobre") : null;
+    if (pag) ultima[aba] = pag;
+    atual = aba;
+    mostrarConta(ok);
+    const f = quadro(aba, pag);
+    if (!f.dataset.carregado) { f.setAttribute("src", srcDe(aba, pag, secao)); f.dataset.carregado = "1"; }
+    document.querySelectorAll("main iframe").forEach((x) => x.classList.toggle("ativa", x === f));
+    document.querySelectorAll("nav.abas button").forEach((b) => {
+      b.classList.toggle("ativa", b.dataset.aba === aba);
+      if (b.dataset.aba === aba) b.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+    btnLogin.classList.toggle("ativa", aba === "login");
+    subabas.hidden = !pag;
+    subabas.querySelectorAll("button").forEach((b) => b.classList.toggle("ativa", b.dataset.pagina === pag));
+    const busca = extras.toString();
+    history.replaceState(null, "", location.pathname + (busca ? "?" + busca : "") + "#" + aba + (pag ? "/" + pag : ""));
+  }
+
+  document.querySelectorAll("nav.abas button").forEach((b) => b.onclick = () => abrir(b.dataset.aba));
+  subabas.querySelectorAll("button").forEach((b) => b.onclick = () => abrir(atual, b.dataset.pagina));
+  document.getElementById("inicio").onclick = (e) => { e.preventDefault(); abrir(logado() ? INICIO_LOGADO : "sobre", "sobre"); };
+  btnLogin.onclick = () => abrir("login");
+  // as páginas pedem para trocar de aba (links com data-ir) ou para abrir o login dos dados; só vale para mensagens
+  // das nossas páginas
+  addEventListener("message", (e) => {
+    const d = e.data;
+    if (!d || ![...document.querySelectorAll("main iframe")].some((f) => f.contentWindow === e.source)) return;
+    if (d.tipo === "ia-lamce-abrir") abrir(String(d.aba), d.pagina ? String(d.pagina) : null);
+    else if (d.tipo === "ia-lamce-login-dados") entrarDados();
+  });
+"""
+
+SHELL_JS_PUBLICO = """  // versão pública: sem abas restritas; o cartão "Dados Rocha Digital" da página de login leva à plataforma do LAMCE
+  const INICIO_LOGADO = "sobre";
+  let pendente = null;
+  function logado() { return false; }
+  function pedirLogin() {}
+  function entrarDados() {}
+  function mostrarConta() {}
+"""
+
+SHELL_JS_LOGIN = """  // Login dos dados: sem login aparecem Sobre nós e os grupos; com login, só as abas restritas.
+  // O site é estático, então esse login só mostra ou esconde as abas: os arquivos delas continuam acessíveis a quem
+  // souber o endereço. A senha não fica aqui, só o hash SHA-256 de "rocha-digital:<usuário>:<senha>" (usuário em
+  // minúsculas), gravado por site_login_definir.py.
+  const ACESSOS = @@ACESSOS@@;   // site_login_definir.py
+  const SAL = "rocha-digital";
+  const INICIO_LOGADO = Object.keys(RESTRITAS)[0];
+
+  // SHA-256 (texto UTF-8 -> hex), em JavaScript puro para funcionar também com duplo clique (file://)
+  @@SHA256@@
+
+  const CHAVE = "rocha_digital_login";
+  let sessao = false;   // se o navegador bloquear o sessionStorage, o login vale só enquanto a página estiver aberta
+  function logado() { try { return sessionStorage.getItem(CHAVE) === "1" || sessao; } catch (e) { return sessao; } }
+  function marcar(v) {
+    sessao = v;
+    try { if (v) sessionStorage.setItem(CHAVE, "1"); else sessionStorage.removeItem(CHAVE); } catch (e) { /* sem storage */ }
+  }
+
+  const dlg = document.getElementById("dlg-login");
+  const campoUsuario = document.getElementById("login-usuario");
+  const campoSenha = document.getElementById("login-senha");
+  const erro = document.getElementById("login-erro");
+  const btnSair = document.getElementById("btn-sair");
+  let pendente = null;   // aba restrita pedida antes do login (link direto)
+
+  function mostrarConta(ok) {
+    document.body.classList.toggle("logado", ok);
+    btnLogin.hidden = ok; btnSair.hidden = !ok;
+  }
+  function pedirLogin() {
+    erro.hidden = true; campoSenha.value = "";
+    if (!dlg.open) dlg.showModal();
+    campoUsuario.focus();
+  }
+  function entrarDados() { pendente = null; pedirLogin(); }
+  document.getElementById("form-login").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const h = sha256(`${SAL}:${campoUsuario.value.trim().toLowerCase()}:${campoSenha.value}`);
+    if (!ACESSOS.includes(h)) { erro.hidden = false; campoSenha.value = ""; campoSenha.focus(); return; }
+    marcar(true);
+    const destino = pendente || INICIO_LOGADO;
+    pendente = null; campoSenha.value = "";
+    dlg.close();
+    abrir(destino);
+  });
+  document.getElementById("login-cancelar").onclick = () => dlg.close();
+  dlg.addEventListener("close", () => { pendente = null; campoSenha.value = ""; });
+  btnSair.onclick = () => {
+    marcar(false);
+    for (const id of Object.keys(RESTRITAS)) {     // descarrega as abas restritas
+      const f = document.getElementById("q-" + id);
+      if (f) { f.setAttribute("src", "about:blank"); delete f.dataset.carregado; }
+    }
+    abrir("sobre");
+  };
+"""
+
+SHELL_JS_INICIO = """  // endereço #grupo/página (o mesmo que o site escreve ao trocar de aba)
+  function lerHash() {
+    try {
+      const [aba, pag] = decodeURIComponent(location.hash.slice(1)).split("/");
+      return [aba || "sobre", pag || null, null];
+    } catch (e) { return ["sobre", null, null]; }   // endereço malformado
+  }
+  addEventListener("hashchange", () => abrir(...lerHash()));   // #... trocado à mão, com a página aberta
+  // aba inicial: a do link direto (?aba=...) ou a do endereço (#grupo/página); sem nada, Sobre nós
+  let ini = q.get("aba") ? [q.get("aba"), q.get("pagina"), q.get("secao")] : lerHash();
+  if (ini[0] === "sobre" && ini[2] && !["sobre", "grupos", "parceiros"].includes(ini[2]) && GRUPOS.includes("rocha_digital"))
+    ini = ["rocha_digital", "sobre", ini[2]];   // links antigos, de quando o site era só do Rocha Digital
+  abrir(...ini);
+  if (q.get("login") === "dados") entrarDados();   // cartão "Dados Rocha Digital" aberto fora do site
+"""
+
+
+def shell(geral, grupos, versao, completo=None):
+    """index.html: título, abas (Sobre nós + grupos), sub-abas do grupo, login e os iframes das páginas."""
+    restritas = (completo or {}).get("restritas", {})
+    titulo = geral.get("titulo", "IA-LAMCE")
+    abas = ['<button class="publica" data-aba="sobre">Sobre nós</button>']
+    abas += [f'<button class="publica" data-aba="{g.id}">{esc(g.nome)}</button>' for g in grupos]
+    abas += [f'<button class="restrita" data-aba="{k}">{esc(r)}</button>' for k, (r, _) in restritas.items()]
+    rotulo = {"newsletter": "<em>Newsletter</em>"}
+    subabas = "".join(f'<button data-pagina="{k}">{rotulo.get(k, esc(r))}</button>' for k, (_, r) in PAGINAS.items())
+    if completo:
+        conta = (f'<button id="btn-login" type="button">{ICO_PESSOA}Login</button>\n'
+                 f'    <button id="btn-sair" type="button" hidden>{ICO_SAIR}Sair</button>')
+        css, dialogo = SHELL_CSS + SHELL_CSS_LOGIN, DIALOGO_LOGIN
+        acessos = "[" + ", ".join(f'"{h}"' for h in completo.get("acessos", [])) + "]"
+        js_modo = SHELL_JS_LOGIN.replace("@@ACESSOS@@", acessos).replace("@@SHA256@@", SHA256_JS)
+    else:
+        conta = f'<button id="btn-login" type="button">{ICO_PESSOA}Login</button>'
+        css, dialogo, js_modo = SHELL_CSS, "", SHELL_JS_PUBLICO
+    nomes = {"sobre": "Sobre nós", "login": "Login", **{g.id: g.nome for g in grupos},
+             **{k: r for k, (r, _) in restritas.items()}}
+    js = (SHELL_JS.replace("@@NOMES@@", json.dumps(nomes, ensure_ascii=False))
+          .replace("@@GRUPOS@@", json.dumps([g.id for g in grupos]))
+          .replace("@@PAGINAS@@", json.dumps({k: [a, r] for k, (a, r) in PAGINAS.items()}, ensure_ascii=False))
+          .replace("@@RESTRITAS@@", json.dumps({k: p for k, (_, p) in restritas.items()}))
+          .replace("@@EXTRAS@@", json.dumps((completo or {}).get("extras", {})))
+          .replace("@@VERSAO@@", versao))
+    return f'''<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{esc(titulo)}</title>
+<meta name="description" content="{esc(geral.get("descricao", ""))}">
+<style>
+{css}</style>
+</head>
+<body>
+<header>
+  <h1><a id="inicio" href="index.html">{esc(titulo)}</a></h1>
+  <nav class="abas" aria-label="Abas">
+    {"".join(abas)}
+  </nav>
+  <div class="conta">
+    {conta}
+  </div>
+</header>
+<nav class="subabas" id="subabas" aria-label="Páginas do grupo" hidden>
+  {subabas}
+</nav>
+<main></main>
+{dialogo}<script>
+{js}{js_modo}{SHELL_JS_INICIO}</script>
+</body>
+</html>
+'''
+
+
+# ---------------- geração ----------------
+def copiar_imagens(imagens, saida, grupos):
+    """imagens/comum/* -> comum/img/*; imagens/<grupo>/* -> <grupo>/img/*. Devolve os caminhos copiados."""
+    feitos = set()
+    for origem, destino in [("comum", "comum/img")] + [(g.id, f"{g.id}/img") for g in grupos]:
+        pasta = imagens / origem
+        if not pasta.is_dir():
+            continue
+        for arq in sorted(pasta.rglob("*")):
+            if arq.is_file():
+                rel = f"{destino}/{arq.relative_to(pasta).as_posix()}"
+                (saida / rel).parent.mkdir(parents=True, exist_ok=True)
+                if (saida / rel).resolve() != arq.resolve():
+                    shutil.copy2(arq, saida / rel)
+                feitos.add(rel)
+    return feitos
+
+
+def verificar(saida, paginas):
+    """Avisa sobre imagens e links internos que apontam para arquivos que não existem."""
+    faltam = []
+    for rel, texto in paginas.items():
+        if not rel.endswith(".html"):
+            continue
+        base = (saida / rel).parent
+        for alvo in re.findall(r'(?:src|href)="([^"]+)"', texto):
+            alvo = html.unescape(alvo).split("#")[0].split("?")[0]
+            if not alvo or re.match(r"^[a-z]+:", alvo) or alvo.startswith("//"):
+                continue
+            if not (base / alvo).exists():
+                faltam.append(f"{rel} -> {alvo}")
+    for f in sorted(set(faltam)):
+        print("  AVISO: arquivo não encontrado:", f)
+
+
+def gerar(saida, conteudo=RAIZ / "conteudo", imagens=RAIZ / "imagens", admin=RAIZ / "admin", completo=None, commit=None):
+    """Gera o site em saida e devolve os caminhos (relativos a saida) de tudo o que foi gerado ou copiado.
+
+    completo=None: versão pública (GitHub Pages), com o editor (admin/). Para o site completo do Rocha Digital,
+    completo é um dict com restritas {aba: (rótulo, página)}, extras {aba: {parâmetro: valor padrão}},
+    links_extra {id do trabalho: [links]}, admin_url (endereço do editor publicado) e acessos (hashes do login).
+    commit: identificador do commit publicado (no GitHub); vai para publicado.json, que o editor consulta para saber
+    quando a alteração salva já está no ar."""
+    saida = Path(saida)
+    geral, grupos = carregar(Path(conteudo))
+    for g in grupos:
+        g.links_extra = (completo or {}).get("links_extra", {})
+    feitos = copiar_imagens(Path(imagens), saida, grupos)   # antes das páginas: as dimensões das figuras vêm delas
+
+    css_v = hashlib.sha1(CSS.encode("utf-8")).hexdigest()[:8]
+    paginas = {"comum/style.css": CSS,
+               "sobre/index.html": pagina(geral, "Sobre nós", pagina_geral(geral, grupos), css_v),
+               "login/index.html": pagina(geral, "Login", pagina_login(geral, grupos, completo), css_v)}
+    for g in grupos:
+        paginas[f"{g.id}/index.html"] = pagina(geral, g.nome, pagina_grupo(g, saida), css_v, cartao_autor(g))
+        paginas[f"{g.id}/equipe.html"] = pagina(geral, f"Equipe · {g.nome}", pagina_equipe(g), css_v)
+        paginas[f"{g.id}/newsletter.html"] = pagina(geral, f"Newsletter · {g.nome}", pagina_newsletter(g), css_v)
+    versao = hashlib.sha1("".join(paginas[k] for k in sorted(paginas)).encode("utf-8")).hexdigest()[:10]
+    paginas["index.html"] = shell(geral, grupos, versao, completo)
+
+    for rel, texto in paginas.items():
+        destino = saida / rel
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_text(texto, encoding="utf-8")
+    feitos |= set(paginas)
+    if not completo and Path(admin).is_dir():   # o editor vai junto na versão pública
+        for arq in sorted(Path(admin).rglob("*")):
+            if arq.is_file():
+                rel = f"admin/{arq.relative_to(admin).as_posix()}"
+                (saida / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(arq, saida / rel)
+                feitos.add(rel)
+    if commit:
+        info = {"commit": commit, "versao": versao, "gerado_em": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        (saida / "publicado.json").write_text(json.dumps(info) + "\n", encoding="utf-8")
+        feitos.add("publicado.json")
+    verificar(saida, paginas)
+    print(f"site {'completo' if completo else 'público'} gerado em {saida}: Sobre nós + "
+          f"{', '.join(g.nome for g in grupos)} (versão {versao})")
+    return feitos
+
+
+CSS = """:root { --text: #262730; --muted: #6b6f7b; --line: #e3e5e9; --accent: #e34948; --bg: #ffffff; --soft: #f6f7f9; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; font-family: "Source Sans 3", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color: var(--text);
+  background: var(--bg); line-height: 1.5; -webkit-text-size-adjust: 100%;
+  min-height: 100vh; display: flex; flex-direction: column; }   /* rodapé sempre no fim, mesmo em página curta */
+.wrap { flex: 1 0 auto; width: 100%; max-width: 1180px; margin: 0 auto; padding: 18px 28px 60px; }
+a { color: #1f5fbf; }
+nav.sub { position: sticky; top: 0; z-index: 2; background: #fff; display: flex; gap: 8px;
+  padding: 10px 0; border-bottom: 1px solid var(--line); margin-bottom: 8px; overflow-x: auto; }
+nav.sub a { flex: none; text-decoration: none; color: var(--text); border: 1px solid var(--line); border-radius: 999px;
+  padding: 5px 14px; font-size: .92rem; }
+nav.sub a:hover { border-color: var(--accent); color: var(--accent); }
+section, .trabalho { scroll-margin-top: 62px; }
+h2 { font-size: 1.6rem; margin: 22px 0 14px; }
+h3.grupo { font-size: 1.2rem; margin: 30px 0 12px; padding-bottom: 4px; border-bottom: 2px solid var(--line); }
+h4.subgrupo { font-size: 1rem; font-weight: 600; color: var(--muted); margin: 18px 0 10px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px;
+  padding: 4px 12px; font-size: .85rem; text-decoration: none; color: var(--text); background: #fff; }
+.pill:hover { border-color: var(--accent); color: var(--accent); }
+.pill svg { width: 15px; height: 15px; }
+.links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+/* equipe */
+.pessoa { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+.pessoa .foto { width: 88px; height: 88px; border-radius: 50%; object-fit: cover; flex: none; background: var(--soft); }
+.pessoa .topo { display: flex; gap: 14px; align-items: center; }
+.pessoa h3 { font-size: 1.05rem; margin: 0; line-height: 1.25; }
+.pessoa .bio { font-size: .9rem; margin: 12px 0 0; text-align: justify; hyphens: auto; }
+.pessoa.coord { display: flex; gap: 26px; align-items: flex-start; border: 2px solid var(--accent);
+  background: linear-gradient(180deg, #fff6f6, #fff 60%); padding: 22px 26px; margin-bottom: 18px; }
+.pessoa.coord .foto { width: 150px; height: 150px; }
+.pessoa.coord h3 { font-size: 1.4rem; margin-top: 6px; }
+.pessoa.coord .bio { font-size: .95rem; }
+.selo { display: inline-block; background: var(--accent); color: #fff; font-size: .78rem; font-weight: 700;
+  letter-spacing: .04em; text-transform: uppercase; border-radius: 999px; padding: 3px 12px; }
+.grade-equipe { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+
+/* sobre nós e sobre o grupo */
+.lead { font-size: 1.05rem; margin: 0 0 6px; text-align: justify; hyphens: auto; }
+.lead + .lead { margin-top: 12px; }
+.grade-info { display: flex; flex-wrap: wrap; gap: 14px; }   /* a última linha se estica: sem cartão sobrando */
+.grade-info > .info-card { flex: 1 1 300px; }
+.info-card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.info-card h4 { font-size: 1rem; margin: 0 0 6px; line-height: 1.3; }
+.info-card p { font-size: .9rem; margin: 0; text-align: justify; hyphens: auto; }
+
+/* produção */
+.trabalho { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 22px; align-items: start;
+  border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin-bottom: 16px; background: #fff; }
+.trabalho .fig { margin: 0; }
+.trabalho .fig img { width: 100%; height: auto; display: block; border-radius: 6px; border: 1px solid var(--line); background: #fff; }
+.trabalho.sem-fig { grid-template-columns: 1fr; }
+.trabalho.sem-fig .corpo { max-width: 920px; }
+.trabalho figcaption { font-size: .78rem; color: var(--muted); margin-top: 6px; text-align: justify; }
+.trabalho h3 { font-size: 1.12rem; margin: 2px 0 6px; line-height: 1.3; }
+.trabalho h3 a { color: var(--text); text-decoration: none; }
+.trabalho h3 a:hover { color: var(--accent); }
+.meta { margin: 0; font-size: .88rem; color: var(--muted); }
+.ano { display: inline-block; background: var(--text); color: #fff; border-radius: 6px; padding: 0 8px; font-size: .8rem;
+  font-weight: 700; margin-right: 4px; }
+.autores { font-size: .9rem; margin: 0; text-align: justify; }
+.resumo { margin-top: 12px; }
+.resumo summary { cursor: pointer; font-weight: 600; font-size: .92rem; }
+.resumo p { font-size: .9rem; margin: 6px 0 0; text-align: justify; hyphens: auto; }
+ul.congressos { list-style: none; padding: 0; margin: 8px 0 0; }
+ul.congressos li { display: flex; gap: 10px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--line);
+  font-size: .9rem; }
+ul.congressos li .ano { flex: none; }
+ul.congressos li > span:last-child { text-align: justify; }
+
+/* cartão do autor nas citações */
+.autor-equipe { cursor: help; text-decoration: underline dotted rgba(38, 39, 48, .45); text-underline-offset: 3px; }
+.autor-equipe:hover, .autor-equipe:focus-visible { color: var(--accent); outline: none; }
+#cartao-autor { position: fixed; z-index: 50; background: #fff; border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .18); padding: 14px 16px; font-size: .85rem; line-height: 1.45; text-align: left; }
+#cartao-autor[hidden] { display: none; }
+#cartao-autor .ca-topo { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
+#cartao-autor img { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; flex: none; }
+#cartao-autor strong { display: block; font-size: 1rem; line-height: 1.25; }
+#cartao-autor .selo { font-size: .66rem; padding: 2px 9px; margin-bottom: 4px; }
+#cartao-autor p { margin: 0; text-align: justify; hyphens: auto; }
+
+/* newsletter (microblog) */
+.feed { max-width: 760px; margin: 0 auto; }
+.post { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; margin-bottom: 22px;
+  scroll-margin-top: 16px; }
+.post-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: .85rem; color: var(--muted); }
+.post-topo time { font-weight: 600; }
+.tag { border: 1px solid var(--line); border-radius: 999px; padding: 1px 10px; font-size: .78rem; }
+.post-titulo { font-size: 1.35rem; line-height: 1.3; margin: 8px 0 14px; }
+.post-fig { margin: 0 0 14px; }
+.post-fig img { width: 100%; height: auto; display: block; border-radius: 10px; }
+.post-fig figcaption { font-size: .78rem; color: var(--muted); margin-top: 6px; text-align: justify; }
+.post-corpo p { margin: 0 0 12px; text-align: justify; hyphens: auto; }
+.prazos { background: var(--soft); border-left: 4px solid var(--accent); border-radius: 8px; padding: 12px 16px; margin: 4px 0 14px; }
+.prazos h4 { margin: 0 0 8px; font-size: 1rem; }
+.prazos dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: .92rem; }
+.prazos dt { font-weight: 700; font-variant-numeric: tabular-nums; }
+.prazos dd { margin: 0; }
+.post-autor { display: flex; gap: 14px; align-items: flex-start; border-top: 1px solid var(--line); margin-top: 16px;
+  padding-top: 16px; }
+.post-autor .foto { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; flex: none; }
+.post-autor .rotulo { display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+  font-weight: 700; }
+.post-autor strong { display: block; font-size: 1.02rem; }
+.post-autor .bio { font-size: .86rem; margin: 6px 0 0; text-align: justify; hyphens: auto; }
+
+/* rodapé: faixa na largura toda da página, com os parceiros (CENPES na primeira linha, em destaque) e o LinkedIn */
+.rodape { flex: none; background: #eef0f3; border-top: 1px solid #dfe2e7; padding: 30px 28px 36px; text-align: center; }
+.rodape-conteudo { max-width: 1180px; margin: 0 auto; }
+.rodape h2 { font-size: .78rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted);
+  margin: 0 0 16px; }
+.parceiros { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+.parceiros + .parceiros { margin-top: 14px; }
+.parceiros li { display: flex; flex: 0 1 280px; min-width: 200px; }
+.parceiros li.principal { flex-basis: 460px; }
+.parceiro { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 18px 12px;
+  background: #fff; border: 1px solid var(--line); border-radius: 12px; text-decoration: none; color: var(--text);
+  transition: border-color .15s, box-shadow .15s; }
+.parceiro:hover, .parceiro:focus-visible { border-color: var(--accent); box-shadow: 0 6px 18px rgba(0, 0, 0, .08); }
+.parceiro:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.parceiro .logo { display: block; width: 100%; height: 72px; }
+.parceiro .logo img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.parceiro .nome { font-size: .86rem; line-height: 1.35; }
+.parceiro .nome strong { letter-spacing: .04em; white-space: nowrap; }
+.parceiro:hover .nome strong, .parceiro:focus-visible .nome strong { color: var(--accent); }
+.principal .parceiro { border: 2px solid var(--accent); padding: 18px 24px 12px; }
+.principal .parceiro .logo { height: 56px; }
+.principal .parceiro .nome { font-size: .92rem; }
+.rodape h2.redes-titulo { margin: 26px 0 12px; }
+.redes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.redes .pill { font-size: .9rem; padding: 6px 14px; }
+.redes .pill svg { width: 16px; height: 16px; color: #0a66c2; }
+
+/* sobre nós (geral): cartões dos grupos */
+.grade-grupos { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.grupo-card { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line);
+  border-top: 4px solid var(--accent); border-radius: 12px; padding: 16px 18px; }
+.grupo-card h3 { font-size: 1.15rem; margin: 0 0 6px; }
+.grupo-card p { flex: 1; font-size: .92rem; margin: 0; text-align: justify; hyphens: auto; }
+.pill.primaria { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.pill.primaria:hover { background: #c93d3c; border-color: #c93d3c; color: #fff; }
+.vazio { color: var(--muted); }
+
+/* login: dados e editores do site */
+.grade-login { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin-bottom: 8px; }
+.login-card { display: flex; flex-direction: column; gap: 4px; background: #fff; border: 1px solid var(--line); border-radius: 12px;
+  padding: 16px 18px; color: inherit; text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+.login-card:hover, .login-card:focus-visible { border-color: var(--accent); box-shadow: 0 6px 18px rgba(0, 0, 0, .08); text-decoration: none; }
+.login-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.login-card .rotulo { font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.login-card h3 { font-size: 1.08rem; margin: 0; }
+.login-card:hover h3 { color: var(--accent); }
+.login-card p { font-size: .9rem; margin: 0; color: var(--muted); }
+.login-card.dados { border-top: 4px solid var(--accent); }
+
+@media (max-width: 860px) {
+  .trabalho { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .wrap { padding: 8px 14px 40px; }
+  .rodape { padding: 24px 14px 28px; }
+  h2 { font-size: 1.35rem; }
+  .pessoa.coord { flex-direction: column; align-items: center; text-align: center; padding: 18px; }
+  .pessoa.coord .links { justify-content: center; }
+  .pessoa.coord .bio { text-align: justify; }
+  .pessoa.coord .foto { width: 120px; height: 120px; }
+  .grade-equipe { grid-template-columns: 1fr; }
+  .trabalho { padding: 14px; gap: 14px; }
+  .post { padding: 16px; }
+  .post-titulo { font-size: 1.15rem; }
+  .prazos dl { grid-template-columns: 1fr; gap: 0; }
+  .prazos dd { margin-bottom: 8px; }
+}
+"""
+
+CARTAO_JS = """  // Citações: passar o mouse (ou tocar) no nome de um membro da equipe mostra o cartão com foto, nome e descrição,
+  // os mesmos da aba Equipe (dados em window.EQUIPE, gerados junto com a página).
+  (function () {
+    const cartao = document.getElementById("cartao-autor");
+    let atual = null, fechar = null;
+    function preencher(m) {
+      const img = document.createElement("img");
+      img.src = m.foto; img.alt = "";
+      const titulo = document.createElement("div");
+      if (m.selo) {
+        const selo = document.createElement("span");
+        selo.className = "selo"; selo.textContent = m.selo;
+        titulo.append(selo);
+      }
+      const nome = document.createElement("strong");
+      nome.textContent = m.nome;
+      titulo.append(nome);
+      const topo = document.createElement("div");
+      topo.className = "ca-topo";
+      topo.append(img, titulo);
+      const bio = document.createElement("p");
+      bio.textContent = m.bio;
+      cartao.replaceChildren(topo, bio);
+    }
+    function mostrar(el) {
+      const info = (window.EQUIPE || {})[el.dataset.p];
+      if (!info) return;
+      clearTimeout(fechar);
+      if (atual !== el) { preencher(info); atual = el; }
+      cartao.hidden = false;
+      const m = 8, r = el.getBoundingClientRect(), w = Math.min(380, innerWidth - 2 * m);
+      cartao.style.width = w + "px";
+      const h = cartao.offsetHeight;
+      let y = r.bottom + 6;
+      if (y + h > innerHeight - m && r.top - 6 - h >= m) y = r.top - 6 - h;   // sem espaço embaixo: abre em cima
+      cartao.style.left = Math.max(m, Math.min(r.left, innerWidth - m - w)) + "px";
+      cartao.style.top = Math.max(m, y) + "px";
+      el.setAttribute("aria-describedby", "cartao-autor");
+    }
+    function esconder() {
+      clearTimeout(fechar);
+      if (atual) atual.removeAttribute("aria-describedby");
+      cartao.hidden = true;
+      atual = null;
+    }
+    function esconderLogo() { clearTimeout(fechar); fechar = setTimeout(esconder, 150); }
+    const nomeEm = (t) => t instanceof Element && t.closest(".autor-equipe");
+    const noCartao = (t) => t instanceof Element && t.closest("#cartao-autor");
+    document.addEventListener("mouseover", (e) => {
+      const el = nomeEm(e.target);
+      if (el) mostrar(el); else if (noCartao(e.target)) clearTimeout(fechar);
+    });
+    document.addEventListener("mouseout", (e) => { if (nomeEm(e.target) || noCartao(e.target)) esconderLogo(); });
+    document.addEventListener("focusin", (e) => { const el = nomeEm(e.target); if (el) mostrar(el); });
+    document.addEventListener("focusout", (e) => { if (nomeEm(e.target)) esconderLogo(); });
+    document.addEventListener("click", (e) => {          // toque no celular
+      const el = nomeEm(e.target);
+      if (el) mostrar(el); else if (!noCartao(e.target)) esconder();
+    });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") esconder(); });
+    addEventListener("scroll", esconder, { passive: true });
+    addEventListener("resize", esconder);
+  })();
+"""
+
+SHA256_JS = """function sha256(texto) {
+    const K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98,
+      0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6,
+      0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3,
+      0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e,
+      0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116,
+      0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814,
+      0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+    const ror = (x, n) => (x >>> n) | (x << (32 - n));
+    const dados = new TextEncoder().encode(texto);
+    const total = Math.ceil((dados.length + 9) / 64) * 64;
+    const m = new Uint8Array(total);
+    m.set(dados); m[dados.length] = 0x80;
+    const dv = new DataView(m.buffer);
+    const bits = dados.length * 8;
+    dv.setUint32(total - 8, Math.floor(bits / 0x100000000)); dv.setUint32(total - 4, bits >>> 0);
+    let H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    const w = new Int32Array(64);
+    for (let i = 0; i < total; i += 64) {
+      for (let t = 0; t < 16; t++) w[t] = dv.getInt32(i + 4 * t);
+      for (let t = 16; t < 64; t++) {
+        const s0 = ror(w[t - 15], 7) ^ ror(w[t - 15], 18) ^ (w[t - 15] >>> 3);
+        const s1 = ror(w[t - 2], 17) ^ ror(w[t - 2], 19) ^ (w[t - 2] >>> 10);
+        w[t] = (w[t - 16] + s0 + w[t - 7] + s1) | 0;
+      }
+      let [a, b, c, d, e, f, g, h] = H;
+      for (let t = 0; t < 64; t++) {
+        const t1 = (h + (ror(e, 6) ^ ror(e, 11) ^ ror(e, 25)) + ((e & f) ^ (~e & g)) + K[t] + w[t]) | 0;
+        const t2 = ((ror(a, 2) ^ ror(a, 13) ^ ror(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      H = [a, b, c, d, e, f, g, h].map((x, k) => (H[k] + x) | 0);
+    }
+    return H.map((x) => (x >>> 0).toString(16).padStart(8, "0")).join("");
+  }"""
+
+
+def main():
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    p = argparse.ArgumentParser(description="Gera o site IA-LAMCE (versão pública) a partir de conteudo/ e imagens/.")
+    p.add_argument("--saida", default=str(RAIZ / "_site"), help="pasta de saída (padrão: _site na raiz do repositório)")
+    p.add_argument("--conteudo", default=str(RAIZ / "conteudo"))
+    p.add_argument("--imagens", default=str(RAIZ / "imagens"))
+    p.add_argument("--commit", help="commit publicado (o workflow passa $GITHUB_SHA)")
+    a = p.parse_args()
+    gerar(Path(a.saida), Path(a.conteudo), Path(a.imagens), commit=a.commit)
+
+
+if __name__ == "__main__":
+    main()

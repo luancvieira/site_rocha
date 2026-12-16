@@ -1,0 +1,79 @@
+{
+  "titulo": "IA-LAMCE",
+  "descricao": "IA-LAMCE: ciência de dados e inteligência artificial no Laboratório de Métodos Computacionais em Engenharia (LAMCE) da COPPE/UFRJ.",
+  "sobre": [
+    "O **IA-LAMCE** reúne os grupos de pesquisa em ciência de dados e inteligência artificial do Laboratório de Métodos Computacionais em Engenharia (LAMCE) da COPPE/UFRJ. Desenvolvemos métodos de aprendizado de máquina e de visão computacional para problemas de engenharia e geociências, combinando dados de laboratório, de campo e de simulação.",
+    "O LAMCE atua há mais de quarenta anos em métodos numéricos aplicados à engenharia e às geociências, com computação de alto desempenho e visualização científica. Já realizou mais de 130 projetos em parceria com empresas brasileiras e estrangeiras e com órgãos de fomento, e mantém convênios com instituições de pesquisa no Brasil e no exterior.",
+    "Nesse ambiente, os grupos do IA-LAMCE desenvolvem projetos de pesquisa, desenvolvimento e inovação com **diversos parceiros**, de empresas a instituições de pesquisa, entre eles a Petrobras (CENPES), o LNCC, o LRAP e o NACAD, e participam da formação de mestres e doutores."
+  ],
+  "grupos": [
+    {
+      "id": "rocha_digital",
+      "nome": "Rocha Digital",
+      "resumo": "Análise de imagens digitais e inteligência artificial para prever propriedades de rochas e caracterizar reservatórios, com foco nos carbonatos do pré-sal brasileiro."
+    },
+    {
+      "id": "sismica",
+      "nome": "Sísmica",
+      "resumo": "Inteligência artificial aplicada a dados sísmicos."
+    },
+    {
+      "id": "modelagem_ambiental",
+      "nome": "Modelagem ambiental",
+      "resumo": "Inteligência artificial aplicada a dados ambientais."
+    }
+  ],
+  "parceiros": [
+    {
+      "sigla": "CENPES",
+      "nome": "Centro de Pesquisas, Desenvolvimento e Inovação Leopoldo Américo Miguez de Mello",
+      "url": "https://petrobras.com.br/inovacao-e-tecnologia/centro-de-pesquisa",
+      "logo": "petrobras.svg",
+      "largura": 176,
+      "altura": 34,
+      "alt": "Petrobras",
+      "destaque": true
+    },
+    {
+      "sigla": "LNCC",
+      "nome": "Laboratório Nacional de Computação Científica",
+      "url": "https://www.gov.br/lncc/pt-br",
+      "logo": "lncc.png",
+      "largura": 800,
+      "altura": 800,
+      "alt": "",
+      "destaque": false
+    },
+    {
+      "sigla": "LRAP",
+      "nome": "Laboratório de Recuperação Avançada de Petróleo",
+      "url": "https://www.lrap.coppe.ufrj.br/",
+      "logo": "lrap.png",
+      "largura": 716,
+      "altura": 284,
+      "alt": "",
+      "destaque": false
+    },
+    {
+      "sigla": "NACAD",
+      "nome": "Núcleo Avançado de Computação de Alto Desempenho",
+      "url": "http://www.nacad.ufrj.br/",
+      "logo": "nacad.png",
+      "largura": 554,
+      "altura": 72,
+      "alt": "",
+      "destaque": false
+    }
+  ],
+  "linkedin": [
+    {
+      "rotulo": "LAMCE",
+      "url": "https://www.linkedin.com/company/lamce/"
+    },
+    {
+      "rotulo": "Hub Digital COPPE",
+      "url": "https://www.linkedin.com/company/hub-digital-coppe/"
+    }
+  ],
+  "login_dados": "https://dsvtst.comunidade-lamce.coppe.ufrj.br/rochadigital"
+}
