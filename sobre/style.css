@@ -104,6 +104,17 @@ ul.congressos li > span:last-child { text-align: justify; }
 .post-autor strong { display: block; font-size: 1.02rem; }
 .post-autor .bio { font-size: .86rem; margin: 6px 0 0; text-align: justify; hyphens: auto; }
 
+/* rodapé: parceiros (CENPES na primeira linha, em destaque) */
+.rodape { margin-top: 56px; padding-top: 22px; border-top: 1px solid var(--line); text-align: center; }
+.rodape h2 { font-size: .75rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted);
+  margin: 0 0 12px; }
+.parceiros { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.parceiros + .parceiros { margin-top: 10px; }
+.parceiro { display: inline-block; min-width: 96px; border: 1px solid var(--line); border-radius: 999px; padding: 5px 16px;
+  font-size: .9rem; letter-spacing: .04em; text-decoration: none; color: var(--text); background: #fff; }
+.parceiro:hover, .parceiro:focus-visible { border-color: var(--accent); color: var(--accent); }
+.parceiro.principal { font-size: 1.05rem; padding: 6px 28px; border: 2px solid var(--accent); }
+
 @media (max-width: 860px) {
   .trabalho { grid-template-columns: 1fr; }
 }
