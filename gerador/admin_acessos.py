@@ -92,11 +92,17 @@ def conferir_token(token, api, repositorio):
         with urllib.request.urlopen(pedido, timeout=30):
             print(f"Token conferido: grava em {repositorio}.")
     except urllib.error.HTTPError as e:
+        try:
+            detalhe = json.loads(e.read().decode("utf-8")).get("message", "")
+        except (ValueError, OSError):
+            detalhe = ""
+        resposta = f"o GitHub respondeu {e.code}" + (f": {detalhe}" if detalhe else "")
         if e.code == 401:
-            sys.exit("O GitHub recusou o token (errado ou vencido). Nada foi gravado.")
+            sys.exit(f"O GitHub recusou o token, que está errado ou vencido ({resposta}). Nada foi gravado.")
         if e.code in (403, 404):
-            sys.exit(f"O token não grava em {repositorio}. Crie o token com acesso só a esse repositório e a permissão "
-                     "Contents: Read and write. Nada foi gravado.")
+            sys.exit(f"O token não grava em {repositorio} ({resposta}). Na página do token, confira: Repository access = "
+                     f"Only select repositories, com {repositorio.split('/')[1]}; Permissions > Contents = Read and write. "
+                     "Nada foi gravado.")
         print(f"Aviso: não deu para conferir o token (GitHub respondeu {e.code}); seguindo assim mesmo.")
     except OSError as e:
         print(f"Aviso: não deu para conferir o token ({e}); seguindo assim mesmo.")
