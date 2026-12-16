@@ -6,7 +6,7 @@ resultado no GitHub Pages. As alterações podem vir do editor (admin/, pelo nav
 
 Onde fica cada coisa (no repositório)
   conteudo/geral.json          título, Sobre nós, grupos (nome e resumo do cartão), parceiros e LinkedIn do rodapé
-  conteudo/<grupo>.json        página de cada grupo: descrição, expertise, equipe, produção e newsletter
+  conteudo/<grupo>.json        página de cada grupo: descrição, áreas de atuação (chave expertise), equipe, produção e newsletter
   imagens/<grupo>/             equipe/ (fotos), artigos/ (figuras) e newsletter/ (imagens das postagens)
   imagens/comum/               parceiros/ (logos) e modelo/ (imagens provisórias)
   admin/                       editor pelo navegador (vai para o site como está)
@@ -21,7 +21,7 @@ O que sai (na pasta de saída)
   comum/style.css e comum/img/ estilo e imagens comuns; <grupo>/img/ imagens do grupo
   admin/                       editor
 
-Textos: nos campos de texto corrido (descrição, Sobre nós, expertise, parágrafos e créditos), **negrito**,
+Textos: nos campos de texto corrido (descrição, Sobre nós, áreas de atuação, parágrafos e créditos), **negrito**,
 *itálico* e [texto](https://link) viram HTML. Nomes, títulos, bios e abstracts saem como estão.
 O site gerado é estático: abre com duplo clique em index.html, sem Python.
 
@@ -45,6 +45,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 PAGINAS = {"sobre": ("index.html", "Sobre o grupo"), "equipe": ("equipe.html", "Equipe"),
            "newsletter": ("newsletter.html", "Newsletter")}
 FOTO_PADRAO = "../comum/img/modelo/pessoa.svg"   # membro sem foto
+EM_DESENVOLVIMENTO = "Em desenvolvimento."         # mensagem das partes ainda sem conteúdo
 RESERVADOS = {"sobre", "login", "admin", "comum", "img", "index", "geral"}   # não podem ser id de grupo
 esc = html.escape
 
@@ -376,12 +377,16 @@ def rodape(geral):
 
 
 # ---------------- páginas ----------------
+def vazio(tag="p"):
+    return f'<{tag} class="vazio">{esc(EM_DESENVOLVIMENTO)}</{tag}>'
+
+
 def pagina_geral(geral, grupos):
     """Sobre nós (geral): texto de abertura e um cartão por grupo."""
     cartoes = "".join(f'''
     <article class="grupo-card">
       <h3>{esc(g.nome)}</h3>
-      <p>{formatar(g.resumo)}</p>
+      <p>{formatar(g.resumo) if g.resumo.strip() else vazio("span")}</p>
       <div class="links">{link_aba("Conhecer o grupo", g.id, classe="pill primaria")}{link_aba("Equipe", g.id, "equipe")}{link_aba("Newsletter", g.id, "newsletter")}</div>
     </article>''' for g in grupos)
     return f'''<section id="sobre">
@@ -396,7 +401,8 @@ def pagina_geral(geral, grupos):
 
 
 def pagina_grupo(g, saida):
-    """Sobre o grupo: descrição, expertise e produção bibliográfica (cada parte só aparece se tiver conteúdo)."""
+    """Sobre o grupo: descrição, áreas de atuação e produção bibliográfica. Parte sem conteúdo mostra "Em desenvolvimento."
+    Na produção, só aparecem os tipos que têm trabalhos."""
     producao = []
     if g.artigos:
         producao.append('<h3 class="grupo">Artigos em periódicos</h3>' + "".join(card_trabalho(g, a, saida) for a in g.artigos))
@@ -412,24 +418,24 @@ def pagina_grupo(g, saida):
             bloco += ('<h4 class="subgrupo">Resumos apresentados</h4><ul class="congressos">'
                       + "".join(item_congresso(g, r) for r in g.resumos) + "</ul>")
         producao.append(bloco)
-    secoes = ([("expertise", "Expertise")] if g.expertise else []) + ([("producao", "Produção bibliográfica")] if producao else [])
-    nav = ('<nav class="sub" aria-label="Seções">' + "".join(f'<a href="#{i}">{r}</a>' for i, r in secoes) + "</nav>"
-           if secoes else "")
-    expertise = (f'''<section id="expertise">
-  <h3 class="grupo">Expertise</h3>
-  <div class="grade-info">{"".join(info_card(x["titulo"], x.get("texto", "")) for x in g.expertise)}</div>
-</section>''' if g.expertise else "")
-    prod = (f'''<section id="producao">
+    nav = ('<nav class="sub" aria-label="Seções"><a href="#atuacao">Áreas de atuação</a>'
+           '<a href="#producao">Produção bibliográfica</a></nav>')
+    cartoes = "".join(info_card(x["titulo"], x.get("texto", "")) for x in g.expertise)
+    atuacao = f'''<section id="atuacao">
+  <h3 class="grupo">Áreas de atuação</h3>
+  {f'<div class="grade-info">{cartoes}</div>' if cartoes else vazio()}
+</section>'''
+    prod = f'''<section id="producao">
   <h2>Produção bibliográfica</h2>
-  {"".join(producao)}
-</section>''' if producao else "")
-    descricao = paragrafos(g.descricao) or '<p class="vazio">Em breve.</p>'
+  {"".join(producao) or vazio()}
+</section>'''
+    descricao = paragrafos(g.descricao) or vazio()
     return f'''{nav}
 <section id="sobre">
   <h2>{esc(g.nome)}</h2>
   {descricao}
 </section>
-{expertise}
+{atuacao}
 {prod}'''
 
 
@@ -445,10 +451,10 @@ def pagina_equipe(g):
   </div>
 </article>''' if c else ""
     membros = "".join(card_pessoa(p) for p in sorted(g.equipe, key=ordem_alfabetica))
-    vazio = "" if (c or membros) else '<p class="vazio">Em breve.</p>'
+    sem_ninguem = "" if (c or membros) else vazio()
     return f'''<section id="equipe">
   <h2>Equipe</h2>
-  {coord}{vazio}
+  {coord}{sem_ninguem}
   <div class="grade-equipe">
     {membros}
   </div>
@@ -456,7 +462,7 @@ def pagina_equipe(g):
 
 
 def pagina_newsletter(g):
-    posts = "".join(post_html(g, p) for p in g.postagens) or '<p class="vazio">Ainda não há postagens.</p>'
+    posts = "".join(post_html(g, p) for p in g.postagens) or vazio()
     return f'''<div class="feed">
   <h2><em>Newsletter</em></h2>
   {posts}
@@ -1068,7 +1074,7 @@ ul.congressos li > span:last-child { text-align: justify; }
 .grupo-card p { flex: 1; font-size: .92rem; margin: 0; text-align: justify; hyphens: auto; }
 .pill.primaria { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .pill.primaria:hover { background: #c93d3c; border-color: #c93d3c; color: #fff; }
-.vazio { color: var(--muted); }
+.vazio { color: var(--muted); font-style: italic; }
 
 /* login: dados e editores do site */
 .grade-login { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin-bottom: 8px; }

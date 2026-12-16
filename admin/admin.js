@@ -1,14 +1,14 @@
 /* Editor do site IA-LAMCE (admin/).
 
    Funciona no próprio GitHub Pages, sem servidor:
-   - acessos.json guarda, para cada acesso (admin geral e um por grupo), uma cópia cifrada (AES-GCM, com a chave
-     derivada da senha por PBKDF2) do token do GitHub que grava no repositório. A senha abre essa cópia. O token fica
-     só na memória desta página: recarregar ou Sair pede a senha de novo. acessos.json é criado por
-     gerador/admin_acessos.py.
+   - acessos.json guarda, para cada acesso (admin geral e um por grupo), o hash do usuário e uma cópia cifrada
+     (AES-GCM, com a chave derivada de usuário e senha por PBKDF2) do token do GitHub que grava no repositório.
+     Usuário e senha abrem essa cópia; o usuário define o acesso. O token fica só na memória desta página: recarregar
+     ou Sair pede usuário e senha de novo. acessos.json é criado por gerador/admin_acessos.py.
    - Com o token, o editor lê conteudo/<página>.json pela API do GitHub. Ao salvar, grava o JSON e as imagens novas
      num único commit; o workflow do repositório (.github/workflows/publicar.yml) gera e publica o site em 1–2 min.
    - Cada acesso vê só a sua parte (o admin geral vê também os grupos). Como o token é o mesmo, essa separação é da
-     interface. A restrição de verdade virá com o servidor do LAMCE, que vai conferir a senha e gravar os arquivos:
+     interface. A restrição de verdade virá com o servidor do LAMCE, que vai conferir o login e gravar os arquivos:
      nesse dia, só o objeto Repositorio (abaixo) precisa mudar.
 */
 "use strict";
@@ -170,10 +170,15 @@ function mensagemErro(e) {
   return `Erro: ${e.message}`;
 }
 
-// senha -> token (AES-GCM com chave PBKDF2-SHA256; o papel entra como dado autenticado)
-async function abrirToken(registro, senha, p) {
+// usuário -> hash que identifica o acesso em acessos.json (o nome do usuário não fica escrito lá)
+async function hashUsuario(usuario) {
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`ia-lamce:${usuario}`));
+  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+// usuário e senha -> token (AES-GCM com chave PBKDF2-SHA256 de "usuário:senha"; o papel entra como dado autenticado)
+async function abrirToken(registro, usuario, senha, p) {
   const te = new TextEncoder();
-  const base = await crypto.subtle.importKey("raw", te.encode(senha), "PBKDF2", false, ["deriveKey"]);
+  const base = await crypto.subtle.importKey("raw", te.encode(`${usuario}:${senha}`), "PBKDF2", false, ["deriveKey"]);
   const chave = await crypto.subtle.deriveKey(
     { name: "PBKDF2", hash: "SHA-256", salt: b64ParaBytes(registro.sal), iterations: registro.iteracoes },
     base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
@@ -644,7 +649,7 @@ const tituloTrabalho = (t) => [t.ano, t.titulo].filter(Boolean).join(" · ");
 const SECOES_GRUPO = [
   { titulo: "Descrição do grupo", aberta: true,
     campos: [{ chave: "descricao", tipo: "paragrafos", rotulo: "Texto de abertura da página do grupo", linhas: 6, formatacao: true }] },
-  { titulo: "Expertise", lista: "expertise", adicionar: "Adicionar área", tituloItem: (x) => x.titulo,
+  { titulo: "Áreas de atuação", lista: "expertise", adicionar: "Adicionar área", tituloItem: (x) => x.titulo,
     novo: () => ({ titulo: "", texto: "" }),
     item: [{ chave: "titulo", tipo: "linha", rotulo: "Título", obrigatorio: true },
       { chave: "texto", tipo: "area", linhas: 3, rotulo: "Texto", formatacao: true }] },
@@ -856,17 +861,21 @@ async function abrirAlvo(a, { forcar = false } = {}) {
 
 async function entrar(e) {
   e.preventDefault();
-  const p = $("#login-papel").value;
+  const usuario = $("#login-usuario").value.trim().toLowerCase();
   const campoSenha = $("#login-senha");
   const senha = campoSenha.value.trim();
-  if (!p || !senha) return;
+  if (!usuario || !senha) return;
   $("#login-entrar").disabled = true;
-  msgLogin("Conferindo a senha…");
+  msgLogin("Conferindo usuário e senha…");
+  // o acesso (admin geral ou grupo) é o do usuário; nada vem pré-escolhido
+  const h = await hashUsuario(usuario);
+  const p = Object.keys(acessos.papeis).find((id) => acessos.papeis[id].usuario === h);
   try {
-    token = await abrirToken(acessos.papeis[p], senha, p);
+    if (!p) throw new Error("usuário desconhecido");
+    token = await abrirToken(acessos.papeis[p], usuario, senha, p);
   } catch (err) {
     token = null;
-    msgLogin("Senha incorreta.", true);
+    msgLogin("Usuário ou senha incorretos.", true);
     $("#login-entrar").disabled = false;
     campoSenha.select();
     return;
@@ -938,12 +947,9 @@ async function iniciar() {
     $("#login-entrar").disabled = true;
     return;
   }
-  const sel = $("#login-papel");
-  sel.replaceChildren(...Object.entries(acessos.papeis).map(([id, a]) => el("option", { value: id }, a.nome || id)));
-  const pedido = PARAMS.get("papel");
-  if (pedido && acessos.papeis[pedido]) sel.value = pedido;
-  else if (pedido) msgLogin("Este acesso ainda não tem senha. Use o Admin geral.", true);
-  $("#login-senha").focus();
+  const pedido = PARAMS.get("papel");   // só para avisar quando o grupo ainda não tem usuário
+  if (pedido && pedido !== "geral" && !acessos.papeis[pedido]) msgLogin("Este grupo ainda não tem usuário e senha. Entre com o Admin geral.", true);
+  $("#login-usuario").focus();
 }
 
 iniciar();
