@@ -203,6 +203,13 @@ ICO_GITHUB = ('<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentCo
 ICO_PESSOA = ('<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" '
               'stroke-width="2"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="none" stroke="currentColor" '
               'stroke-width="2" stroke-linecap="round"/></svg>')
+ICO_LUA = ('<svg class="ico-lua" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" '
+           'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>')
+ICO_SOL = ('<svg class="ico-sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" '
+           'stroke-width="1.8"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6'
+           'M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>')
+BOTAO_TEMA = ('<button id="btn-tema" class="tema" type="button" aria-label="Modo escuro" aria-pressed="false" '
+              f'title="Mudar para o modo escuro">{ICO_LUA}{ICO_SOL}</button>')
 ICO_SAIR = ('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h9" fill="none" '
             'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>')
 
@@ -536,6 +543,8 @@ def pagina(geral, titulo, corpo, css_v, scripts=""):
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(titulo)} · {esc(geral.get("titulo", "IA-LAMCE"))}</title>
+<script>
+{TEMA_PAGINA_JS}</script>
 <link rel="stylesheet" href="../comum/style.css?v={css_v}">
 </head>
 <body>
@@ -549,36 +558,108 @@ def pagina(geral, titulo, corpo, css_v, scripts=""):
 '''
 
 
+# ---------------- modo claro / escuro ----------------
+# As cores ficam em variáveis; o atributo data-tema="escuro" no <html> troca a paleta. A escolha fica guardada neste
+# navegador (localStorage "ia-lamce-tema"); sem escolha, vale a do sistema. O botão fica na página principal, que
+# avisa as páginas abertas nos iframes.
+TEMA_CSS = """:root { color-scheme: light; --text: #262730; --muted: #6b6f7b; --line: #e3e5e9; --line-forte: #c9ccd3;
+  --accent: #e34948; --accent-fundo: #e34948; --accent-fundo-hover: #c93d3c; --bg: #ffffff; --surface: #ffffff;
+  --soft: #f6f7f9; --link: #1f5fbf; --erro: #c0392b; --rodape: #eef0f3; --rodape-linha: #dfe2e7; --coord-topo: #fff6f6;
+  --linkedin: #0a66c2; --sublinhado: rgba(38, 39, 48, .45); --sombra: rgba(0, 0, 0, .08); --sombra-forte: rgba(0, 0, 0, .18); }
+:root[data-tema="escuro"] { color-scheme: dark; --text: #e7e8ec; --muted: #a3a8b4; --line: #343844; --line-forte: #4b5160;
+  --accent: #ff6b6a; --accent-fundo: #d8403f; --accent-fundo-hover: #ea5a59; --bg: #14161b; --surface: #1c1f26;
+  --soft: #232731; --link: #8ab4ff; --erro: #ff8a80; --rodape: #0f1115; --rodape-linha: #2a2e38; --coord-topo: #2c1d21;
+  --linkedin: #5aa2ea; --sublinhado: rgba(231, 232, 236, .45); --sombra: rgba(0, 0, 0, .4); --sombra-forte: rgba(0, 0, 0, .6); }
+"""
+
+TEMA_INICIO_JS = """  // modo claro/escuro antes de desenhar a página: a escolha guardada neste navegador ou a do sistema
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem("ia-lamce-tema"); } catch (e) { /* sem storage */ }
+    if (t !== "escuro" && t !== "claro") t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "escuro" : "claro";
+    document.documentElement.setAttribute("data-tema", t);
+  })();
+"""
+
+TEMA_PAGINA_JS = """  // modo claro/escuro antes de desenhar: a escolha guardada, a da página principal (?tema=) ou a do sistema; depois,
+  // a página principal avisa quando o modo muda
+  (function () {
+    var t = null, m = /[?&]tema=(escuro|claro)(&|$)/.exec(location.search);
+    try { t = localStorage.getItem("ia-lamce-tema"); } catch (e) { /* sem storage */ }
+    if (t !== "escuro" && t !== "claro")
+      t = m ? m[1] : (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "escuro" : "claro");
+    document.documentElement.setAttribute("data-tema", t);
+    addEventListener("message", function (e) {
+      var d = e.data;
+      if (e.source === window.parent && d && d.tipo === "ia-lamce-tema" && (d.tema === "escuro" || d.tema === "claro"))
+        document.documentElement.setAttribute("data-tema", d.tema);
+    });
+  })();
+"""
+
+TEMA_SHELL_JS = """  // Modo claro/escuro: o botão alterna e guarda a escolha neste navegador; sem escolha, acompanha o sistema. As páginas
+  // do site nos iframes recebem o modo pelo endereço (?tema=) e, depois, por mensagem (as abas restritas não mudam).
+  const btnTema = document.getElementById("btn-tema");
+  function temaGuardado() {
+    try { const t = localStorage.getItem("ia-lamce-tema"); return t === "escuro" || t === "claro" ? t : null; } catch (e) { return null; }
+  }
+  function temaAtual() { return document.documentElement.getAttribute("data-tema") === "escuro" ? "escuro" : "claro"; }
+  function enviarTema(f) {
+    if (f.id.slice(2) in RESTRITAS) return;
+    try { f.contentWindow.postMessage({ tipo: "ia-lamce-tema", tema: temaAtual() }, "*"); } catch (e) { /* ainda sem página */ }
+  }
+  function aplicarTema(t) {
+    document.documentElement.setAttribute("data-tema", t);
+    btnTema.setAttribute("aria-pressed", String(t === "escuro"));
+    btnTema.title = t === "escuro" ? "Mudar para o modo claro" : "Mudar para o modo escuro";
+    document.querySelectorAll("main iframe").forEach(enviarTema);
+  }
+  btnTema.onclick = () => {
+    const t = temaAtual() === "escuro" ? "claro" : "escuro";
+    try { localStorage.setItem("ia-lamce-tema", t); } catch (e) { /* sem storage: vale enquanto a página estiver aberta */ }
+    aplicarTema(t);
+  };
+  const temaSistema = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
+  if (temaSistema && temaSistema.addEventListener)
+    temaSistema.addEventListener("change", (e) => { if (!temaGuardado()) aplicarTema(e.matches ? "escuro" : "claro"); });
+  aplicarTema(temaAtual());
+"""
+
+
 # ---------------- página principal (menu, iframes e login) ----------------
-SHELL_CSS = """  html, body { margin: 0; height: 100%; font-family: "Source Sans 3", "Segoe UI", Roboto, Arial, sans-serif; color: #262730; }
+SHELL_CSS = """  html, body { margin: 0; height: 100%; font-family: "Source Sans 3", "Segoe UI", Roboto, Arial, sans-serif; color: var(--text);
+    background: var(--bg); }
   body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
   header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "titulo abas conta";
-    align-items: end; column-gap: 22px; padding: 10px 22px 0; border-bottom: 1px solid #e3e5e9; background: #fff; flex: none; }
+    align-items: end; column-gap: 22px; padding: 10px 22px 0; border-bottom: 1px solid var(--line); background: var(--bg); flex: none; }
   header h1 { grid-area: titulo; font-size: 1.15rem; margin: 0 8px 10px 0; font-weight: 700; white-space: nowrap; }
   header h1 a { color: inherit; text-decoration: none; }
   nav.abas { grid-area: abas; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   nav.abas::-webkit-scrollbar { display: none; }
   nav.abas button { flex: none; border: none; background: none; font: inherit; font-size: 1rem; padding: 8px 14px 10px;
-    cursor: pointer; color: #262730; border-bottom: 3px solid transparent; white-space: nowrap; }
-  nav.abas button:hover { color: #e34948; }
-  nav.abas button.ativa { color: #e34948; border-bottom-color: #e34948; }
+    cursor: pointer; color: var(--text); border-bottom: 3px solid transparent; white-space: nowrap; }
+  nav.abas button:hover { color: var(--accent); }
+  nav.abas button.ativa { color: var(--accent); border-bottom-color: var(--accent); }
   /* sub-abas do grupo aberto: Sobre o grupo, Equipe e Newsletter */
-  nav.subabas { flex: none; display: flex; gap: 8px; padding: 8px 22px; background: #f7f8fa; border-bottom: 1px solid #e3e5e9;
+  nav.subabas { flex: none; display: flex; gap: 8px; padding: 8px 22px; background: var(--soft); border-bottom: 1px solid var(--line);
     overflow-x: auto; scrollbar-width: none; }
   nav.subabas::-webkit-scrollbar { display: none; }
   nav.subabas[hidden] { display: none; }
-  nav.subabas button { flex: none; font: inherit; font-size: .92rem; padding: 4px 14px; border: 1px solid #e3e5e9;
-    border-radius: 999px; background: #fff; color: #262730; cursor: pointer; white-space: nowrap; }
-  nav.subabas button:hover { border-color: #e34948; color: #e34948; }
-  nav.subabas button.ativa { background: #e34948; border-color: #e34948; color: #fff; }
-  .conta { grid-area: conta; align-self: center; padding-bottom: 4px; }
-  .conta a, .conta button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #e3e5e9; border-radius: 999px;
-    background: #fff; color: #262730; font: inherit; font-size: .95rem; padding: 6px 14px; cursor: pointer;
+  nav.subabas button { flex: none; font: inherit; font-size: .92rem; padding: 4px 14px; border: 1px solid var(--line);
+    border-radius: 999px; background: var(--surface); color: var(--text); cursor: pointer; white-space: nowrap; }
+  nav.subabas button:hover { border-color: var(--accent); color: var(--accent); }
+  nav.subabas button.ativa { background: var(--accent-fundo); border-color: var(--accent-fundo); color: #fff; }
+  .conta { grid-area: conta; align-self: center; padding-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+  .conta a, .conta button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px;
+    background: var(--surface); color: var(--text); font: inherit; font-size: .95rem; padding: 6px 14px; cursor: pointer;
     text-decoration: none; white-space: nowrap; }
-  .conta a:hover, .conta button:hover { border-color: #e34948; color: #e34948; }
+  .conta a:hover, .conta button:hover { border-color: var(--accent); color: var(--accent); }
   .conta button[hidden] { display: none; }
-  .conta button.ativa { border-color: #e34948; color: #e34948; }
+  .conta button.ativa { border-color: var(--accent); color: var(--accent); }
   .conta svg { width: 16px; height: 16px; }
+  .conta button.tema { padding: 6px 9px; }
+  .tema .ico-sol, [data-tema="escuro"] .tema .ico-lua { display: none; }
+  [data-tema="escuro"] .tema .ico-sol { display: block; }
   main { flex: 1; position: relative; min-height: 0; }
   /* páginas inativas ficam invisíveis mas com o tamanho da janela, para os gráficos acompanharem o redimensionamento */
   main iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; visibility: hidden; }
@@ -588,7 +669,9 @@ SHELL_CSS = """  html, body { margin: 0; height: 100%; font-family: "Source Sans
       padding: 8px 10px 0; }
     header h1 { font-size: 1.05rem; margin: 0 0 2px 4px; align-self: center; }
     .conta { padding-bottom: 0; }
+    .conta { gap: 6px; }
     .conta a, .conta button { font-size: .88rem; padding: 4px 11px; }
+    .conta button.tema { padding: 4px 8px; }
     nav.abas button { font-size: .95rem; padding: 7px 10px 9px; }
     /* as abas não cabem lado a lado: a linha rola para o lado, e as bordas esmaecidas mostram que há mais */
     nav.abas { -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
@@ -600,19 +683,20 @@ SHELL_CSS = """  html, body { margin: 0; height: 100%; font-family: "Source Sans
 
 SHELL_CSS_LOGIN = """  /* sem login: Sobre nós e os grupos; com login: só as abas restritas */
   body:not(.logado) nav.abas button.restrita, body.logado nav.abas button.publica { display: none; }
-  dialog { border: 1px solid #e3e5e9; border-radius: 14px; padding: 22px 24px; width: min(360px, calc(100vw - 32px));
-    box-sizing: border-box; box-shadow: 0 18px 48px rgba(0, 0, 0, .22); color: #262730; }
+  dialog { border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px; width: min(360px, calc(100vw - 32px));
+    box-sizing: border-box; box-shadow: 0 18px 48px rgba(0, 0, 0, .22); color: var(--text); background: var(--surface); }
   dialog::backdrop { background: rgba(20, 22, 28, .45); }
+  [data-tema="escuro"] dialog::backdrop { background: rgba(0, 0, 0, .6); }
   dialog h2 { margin: 0 0 14px; font-size: 1.25rem; }
   dialog label { display: block; font-size: .9rem; font-weight: 600; margin-bottom: 12px; }
   dialog input { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px 10px; font: inherit;
-    font-weight: 400; border: 1px solid #c9ccd3; border-radius: 8px; }
-  dialog input:focus { outline: 2px solid #e34948; outline-offset: 0; border-color: #e34948; }
-  .erro { color: #c0392b; font-size: .88rem; margin: -4px 0 10px; }
+    font-weight: 400; border: 1px solid var(--line-forte); border-radius: 8px; background: var(--bg); color: var(--text); }
+  dialog input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+  .erro { color: var(--erro); font-size: .88rem; margin: -4px 0 10px; }
   .acoes { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
-  .acoes button { font: inherit; border-radius: 999px; padding: 7px 16px; cursor: pointer; border: 1px solid #e3e5e9;
-    background: #fff; color: #262730; }
-  .acoes button.primario { background: #e34948; border-color: #e34948; color: #fff; font-weight: 600; }
+  .acoes button { font: inherit; border-radius: 999px; padding: 7px 16px; cursor: pointer; border: 1px solid var(--line);
+    background: var(--surface); color: var(--text); }
+  .acoes button.primario { background: var(--accent-fundo); border-color: var(--accent-fundo); color: #fff; font-weight: 600; }
 """
 
 DIALOGO_LOGIN = """<dialog id="dlg-login" aria-labelledby="dlg-titulo">
@@ -654,6 +738,7 @@ SHELL_JS = """  // Cada página é um HTML estático independente, aberto num if
     const p = new URLSearchParams();
     if (aba in EXTRAS) (extras.toString() ? extras : new URLSearchParams(EXTRAS[aba])).forEach((v, k) => p.set(k, v));
     p.set("v", VERSAO);
+    if (!(aba in RESTRITAS)) p.set("tema", temaAtual());   // a página já abre no modo certo
     return caminho(aba, pag) + "?" + p.toString() + (secao ? "#" + encodeURIComponent(secao) : "");
   }
   function quadro(aba, pag) {   // o iframe da página (criado só quando ela abre pela primeira vez)
@@ -663,6 +748,7 @@ SHELL_JS = """  // Cada página é um HTML estático independente, aberto num if
       f = document.createElement("iframe");
       f.id = id;
       f.title = NOMES[aba] + (pag ? ": " + PAGINAS[pag][1] : "");
+      f.addEventListener("load", () => enviarTema(f));   // e confere o modo a cada carregamento
       document.querySelector("main").append(f);
     }
     return f;
@@ -825,8 +911,10 @@ def shell(geral, grupos, versao, completo=None):
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(titulo)}</title>
 <meta name="description" content="{esc(geral.get("descricao", ""))}">
+<script>
+{TEMA_INICIO_JS}</script>
 <style>
-{css}</style>
+{TEMA_CSS}{css}</style>
 </head>
 <body>
 <header>
@@ -835,6 +923,7 @@ def shell(geral, grupos, versao, completo=None):
     {"".join(abas)}
   </nav>
   <div class="conta">
+    {BOTAO_TEMA}
     {conta}
   </div>
 </header>
@@ -843,7 +932,7 @@ def shell(geral, grupos, versao, completo=None):
 </nav>
 <main></main>
 {dialogo}<script>
-{js}{js_modo}{SHELL_JS_INICIO}</script>
+{js}{js_modo}{TEMA_SHELL_JS}{SHELL_JS_INICIO}</script>
 </body>
 </html>
 '''
@@ -898,8 +987,9 @@ def gerar(saida, conteudo=RAIZ / "conteudo", imagens=RAIZ / "imagens", admin=RAI
         g.links_extra = (completo or {}).get("links_extra", {})
     feitos = copiar_imagens(Path(imagens), saida, grupos)   # antes das páginas: as dimensões das figuras vêm delas
 
-    css_v = hashlib.sha1(CSS.encode("utf-8")).hexdigest()[:8]
-    paginas = {"comum/style.css": CSS,
+    estilo = TEMA_CSS + CSS
+    css_v = hashlib.sha1(estilo.encode("utf-8")).hexdigest()[:8]
+    paginas = {"comum/style.css": estilo,
                "sobre/index.html": pagina(geral, "Sobre nós", pagina_geral(geral, grupos), css_v),
                "login/index.html": pagina(geral, "Login", pagina_login(geral, grupos, completo), css_v)}
     for g in grupos:
@@ -931,15 +1021,14 @@ def gerar(saida, conteudo=RAIZ / "conteudo", imagens=RAIZ / "imagens", admin=RAI
     return feitos
 
 
-CSS = """:root { --text: #262730; --muted: #6b6f7b; --line: #e3e5e9; --accent: #e34948; --bg: #ffffff; --soft: #f6f7f9; }
-* { box-sizing: border-box; }
+CSS = """* { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body { margin: 0; font-family: "Source Sans 3", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color: var(--text);
   background: var(--bg); line-height: 1.5; -webkit-text-size-adjust: 100%;
   min-height: 100vh; display: flex; flex-direction: column; }   /* rodapé sempre no fim, mesmo em página curta */
 .wrap { flex: 1 0 auto; width: 100%; max-width: 1180px; margin: 0 auto; padding: 18px 28px 60px; }
-a { color: #1f5fbf; }
-nav.sub { position: sticky; top: 0; z-index: 2; background: #fff; display: flex; gap: 8px;
+a { color: var(--link); }
+nav.sub { position: sticky; top: 0; z-index: 2; background: var(--bg); display: flex; gap: 8px;
   padding: 10px 0; border-bottom: 1px solid var(--line); margin-bottom: 8px; overflow-x: auto; }
 nav.sub a { flex: none; text-decoration: none; color: var(--text); border: 1px solid var(--line); border-radius: 999px;
   padding: 5px 14px; font-size: .92rem; }
@@ -949,23 +1038,23 @@ h2 { font-size: 1.6rem; margin: 22px 0 14px; }
 h3.grupo { font-size: 1.2rem; margin: 30px 0 12px; padding-bottom: 4px; border-bottom: 2px solid var(--line); }
 h4.subgrupo { font-size: 1rem; font-weight: 600; color: var(--muted); margin: 18px 0 10px; }
 .pill { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px;
-  padding: 4px 12px; font-size: .85rem; text-decoration: none; color: var(--text); background: #fff; }
+  padding: 4px 12px; font-size: .85rem; text-decoration: none; color: var(--text); background: var(--surface); }
 .pill:hover { border-color: var(--accent); color: var(--accent); }
 .pill svg { width: 15px; height: 15px; }
 .links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 
 /* equipe */
-.pessoa { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+.pessoa { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
 .pessoa .foto { width: 88px; height: 88px; border-radius: 50%; object-fit: cover; flex: none; background: var(--soft); }
 .pessoa .topo { display: flex; gap: 14px; align-items: center; }
 .pessoa h3 { font-size: 1.05rem; margin: 0; line-height: 1.25; }
 .pessoa .bio { font-size: .9rem; margin: 12px 0 0; text-align: justify; hyphens: auto; }
 .pessoa.coord { display: flex; gap: 26px; align-items: flex-start; border: 2px solid var(--accent);
-  background: linear-gradient(180deg, #fff6f6, #fff 60%); padding: 22px 26px; margin-bottom: 18px; }
+  background: linear-gradient(180deg, var(--coord-topo), var(--surface) 60%); padding: 22px 26px; margin-bottom: 18px; }
 .pessoa.coord .foto { width: 150px; height: 150px; }
 .pessoa.coord h3 { font-size: 1.4rem; margin-top: 6px; }
 .pessoa.coord .bio { font-size: .95rem; }
-.selo { display: inline-block; background: var(--accent); color: #fff; font-size: .78rem; font-weight: 700;
+.selo { display: inline-block; background: var(--accent-fundo); color: #fff; font-size: .78rem; font-weight: 700;
   letter-spacing: .04em; text-transform: uppercase; border-radius: 999px; padding: 3px 12px; }
 .grade-equipe { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
 
@@ -974,13 +1063,13 @@ h4.subgrupo { font-size: 1rem; font-weight: 600; color: var(--muted); margin: 18
 .lead + .lead { margin-top: 12px; }
 .grade-info { display: flex; flex-wrap: wrap; gap: 14px; }   /* a última linha se estica: sem cartão sobrando */
 .grade-info > .info-card { flex: 1 1 300px; }
-.info-card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.info-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
 .info-card h4 { font-size: 1rem; margin: 0 0 6px; line-height: 1.3; }
 .info-card p { font-size: .9rem; margin: 0; text-align: justify; hyphens: auto; }
 
 /* produção */
 .trabalho { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 22px; align-items: start;
-  border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin-bottom: 16px; background: #fff; }
+  border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin-bottom: 16px; background: var(--surface); }
 .trabalho .fig { margin: 0; }
 .trabalho .fig img { width: 100%; height: auto; display: block; border-radius: 6px; border: 1px solid var(--line); background: #fff; }
 .trabalho.sem-fig { grid-template-columns: 1fr; }
@@ -990,7 +1079,7 @@ h4.subgrupo { font-size: 1rem; font-weight: 600; color: var(--muted); margin: 18
 .trabalho h3 a { color: var(--text); text-decoration: none; }
 .trabalho h3 a:hover { color: var(--accent); }
 .meta { margin: 0; font-size: .88rem; color: var(--muted); }
-.ano { display: inline-block; background: var(--text); color: #fff; border-radius: 6px; padding: 0 8px; font-size: .8rem;
+.ano { display: inline-block; background: var(--text); color: var(--bg); border-radius: 6px; padding: 0 8px; font-size: .8rem;
   font-weight: 700; margin-right: 4px; }
 .autores { font-size: .9rem; margin: 0; text-align: justify; }
 .resumo { margin-top: 12px; }
@@ -1003,10 +1092,10 @@ ul.congressos li .ano { flex: none; }
 ul.congressos li > span:last-child { text-align: justify; }
 
 /* cartão do autor nas citações */
-.autor-equipe { cursor: help; text-decoration: underline dotted rgba(38, 39, 48, .45); text-underline-offset: 3px; }
+.autor-equipe { cursor: help; text-decoration: underline dotted var(--sublinhado); text-underline-offset: 3px; }
 .autor-equipe:hover, .autor-equipe:focus-visible { color: var(--accent); outline: none; }
-#cartao-autor { position: fixed; z-index: 50; background: #fff; border: 1px solid var(--line); border-radius: 12px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, .18); padding: 14px 16px; font-size: .85rem; line-height: 1.45; text-align: left; }
+#cartao-autor { position: fixed; z-index: 50; background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 12px 32px var(--sombra-forte); padding: 14px 16px; font-size: .85rem; line-height: 1.45; text-align: left; }
 #cartao-autor[hidden] { display: none; }
 #cartao-autor .ca-topo { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
 #cartao-autor img { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; flex: none; }
@@ -1016,7 +1105,7 @@ ul.congressos li > span:last-child { text-align: justify; }
 
 /* newsletter (microblog) */
 .feed { max-width: 760px; margin: 0 auto; }
-.post { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; margin-bottom: 22px;
+.post { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; margin-bottom: 22px;
   scroll-margin-top: 16px; }
 .post-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: .85rem; color: var(--muted); }
 .post-topo time { font-weight: 600; }
@@ -1040,7 +1129,7 @@ ul.congressos li > span:last-child { text-align: justify; }
 .post-autor .bio { font-size: .86rem; margin: 6px 0 0; text-align: justify; hyphens: auto; }
 
 /* rodapé: faixa na largura toda da página, com os parceiros (CENPES na primeira linha, em destaque) e o LinkedIn */
-.rodape { flex: none; background: #eef0f3; border-top: 1px solid #dfe2e7; padding: 30px 28px 36px; text-align: center; }
+.rodape { flex: none; background: var(--rodape); border-top: 1px solid var(--rodape-linha); padding: 30px 28px 36px; text-align: center; }
 .rodape-conteudo { max-width: 1180px; margin: 0 auto; }
 .rodape h2 { font-size: .78rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted);
   margin: 0 0 16px; }
@@ -1049,9 +1138,9 @@ ul.congressos li > span:last-child { text-align: justify; }
 .parceiros li { display: flex; flex: 0 1 280px; min-width: 200px; }
 .parceiros li.principal { flex-basis: 460px; }
 .parceiro { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 18px 12px;
-  background: #fff; border: 1px solid var(--line); border-radius: 12px; text-decoration: none; color: var(--text);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; text-decoration: none; color: var(--text);
   transition: border-color .15s, box-shadow .15s; }
-.parceiro:hover, .parceiro:focus-visible { border-color: var(--accent); box-shadow: 0 6px 18px rgba(0, 0, 0, .08); }
+.parceiro:hover, .parceiro:focus-visible { border-color: var(--accent); box-shadow: 0 6px 18px var(--sombra); }
 .parceiro:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .parceiro .logo { display: block; width: 100%; height: 72px; }
 .parceiro .logo img { display: block; width: 100%; height: 100%; object-fit: contain; }
@@ -1064,29 +1153,32 @@ ul.congressos li > span:last-child { text-align: justify; }
 .rodape h2.redes-titulo { margin: 26px 0 12px; }
 .redes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .redes .pill { font-size: .9rem; padding: 6px 14px; }
-.redes .pill svg { width: 16px; height: 16px; color: #0a66c2; }
+.redes .pill svg { width: 16px; height: 16px; color: var(--linkedin); }
 
 /* sobre nós (geral): cartões dos grupos */
 .grade-grupos { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-.grupo-card { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line);
+.grupo-card { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line);
   border-top: 4px solid var(--accent); border-radius: 12px; padding: 16px 18px; }
 .grupo-card h3 { font-size: 1.15rem; margin: 0 0 6px; }
 .grupo-card p { flex: 1; font-size: .92rem; margin: 0; text-align: justify; hyphens: auto; }
-.pill.primaria { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-.pill.primaria:hover { background: #c93d3c; border-color: #c93d3c; color: #fff; }
+.pill.primaria { background: var(--accent-fundo); border-color: var(--accent-fundo); color: #fff; font-weight: 600; }
+.pill.primaria:hover { background: var(--accent-fundo-hover); border-color: var(--accent-fundo-hover); color: #fff; }
 .vazio { color: var(--muted); font-style: italic; }
 
 /* login: dados e editores do site */
 .grade-login { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin-bottom: 8px; }
-.login-card { display: flex; flex-direction: column; gap: 4px; background: #fff; border: 1px solid var(--line); border-radius: 12px;
+.login-card { display: flex; flex-direction: column; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
   padding: 16px 18px; color: inherit; text-decoration: none; transition: border-color .15s, box-shadow .15s; }
-.login-card:hover, .login-card:focus-visible { border-color: var(--accent); box-shadow: 0 6px 18px rgba(0, 0, 0, .08); text-decoration: none; }
+.login-card:hover, .login-card:focus-visible { border-color: var(--accent); box-shadow: 0 6px 18px var(--sombra); text-decoration: none; }
 .login-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .login-card .rotulo { font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .login-card h3 { font-size: 1.08rem; margin: 0; }
 .login-card:hover h3 { color: var(--accent); }
 .login-card p { font-size: .9rem; margin: 0; color: var(--muted); }
 .login-card.dados { border-top: 4px solid var(--accent); }
+
+/* modo escuro: os logos dos parceiros foram feitos para fundo branco */
+[data-tema="escuro"] .parceiro .logo { background: #f4f5f7; border-radius: 8px; padding: 6px 10px; }
 
 @media (max-width: 860px) {
   .trabalho { grid-template-columns: 1fr; }

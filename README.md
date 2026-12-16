@@ -13,7 +13,7 @@ repositório (workflow [`publicar.yml`](.github/workflows/publicar.yml)).
 | `conteudo/geral.json` | título, Sobre nós, grupos (nome e resumo), parceiros e LinkedIn do rodapé, link do login dos dados |
 | `conteudo/<grupo>.json` | página do grupo: descrição, áreas de atuação, coordenação, equipe, produção bibliográfica e newsletter |
 | `imagens/<grupo>/` | `equipe/` (fotos), `artigos/` (figuras) e `newsletter/` (imagens das postagens) |
-| `imagens/comum/` | `parceiros/` (logos) e `modelo/` (imagens provisórias) |
+| `imagens/comum/` | `parceiros/` (logos) e `modelo/` (foto padrão de quem ainda não tem foto) |
 | `admin/` | editor pelo navegador (`…/site_rocha/admin/`) |
 | `gerador/site_gerar.py` | gera as páginas (HTML estático) a partir de `conteudo/` e `imagens/` |
 | `gerador/admin_acessos.py` | cria `admin/acessos.json` (usuários e senhas do editor) |
@@ -33,6 +33,21 @@ python gerador/site_gerar.py        # gera em _site/ (abra _site/index.html)
 ```
 
 O gerador só usa a biblioteca padrão do Python (3.8 ou mais novo).
+
+**Modo claro e escuro.** O botão ao lado do Login alterna os dois modos (sem escolha, vale o do sistema; a escolha fica
+guardada no navegador). As cores ficam em variáveis CSS: `TEMA_CSS` em `gerador/site_gerar.py` e o topo de
+`admin/admin.css`.
+
+## O que acontece quando um admin salva
+
+1. **Login:** usuário e senha abrem, no navegador, a cópia cifrada do token do GitHub guardada em `admin/acessos.json`.
+   O token fica só na memória da página.
+2. **Edição:** o editor lê `conteudo/<página>.json` pela API do GitHub e mostra o formulário.
+3. **Salvar e publicar:** o editor confere se ninguém salvou a mesma página nesse meio-tempo, reduz as imagens novas
+   no navegador e grava num único commit o JSON, as imagens novas e a remoção das imagens que deixaram de ser usadas.
+4. **Publicação:** o commit dispara o [`publicar.yml`](.github/workflows/publicar.yml), que roda o gerador e publica
+   no GitHub Pages em 1 a 2 minutos. O editor acompanha `publicado.json` e mostra "Site atualizado ✓".
+5. **Histórico:** cada salvamento é um commit, com o nome do acesso na mensagem, e pode ser desfeito.
 
 ## Configuração do editor (uma vez)
 
@@ -61,8 +76,24 @@ um acesso, use `--papeis sismica`, por exemplo. Grupo novo criado pelo admin ger
 
 **Limitação:** sem servidor, a separação entre os acessos existe só na interface. Todos os logins abrem o mesmo
 token, que pode alterar o repositório inteiro. Repasse os logins só a pessoas de confiança e troque as senhas quando
-alguém sair da equipe. Com o servidor do LAMCE, o próprio servidor vai conferir o login e gravar os arquivos; o editor
-continua o mesmo e só o trecho `Repositorio` de `admin/admin.js` muda.
+alguém sair da equipe.
+
+## Servidor próprio (LAMCE)
+
+Para o site ficar no LAMCE e ser atualizado lá, o servidor faz o papel do GitHub:
+
+- **Hospedagem:** servidor web (nginx ou Apache, com HTTPS) servindo a pasta gerada.
+- **Login de verdade:** usuários e senhas no servidor (só o hash), com sessão. A cada gravação, o servidor confere o
+  acesso: o admin de um grupo grava só `conteudo/<grupo>.json` e `imagens/<grupo>/`; o admin geral grava tudo. O token
+  do GitHub e `admin/acessos.json` deixam de ser necessários.
+- **API pequena** (em Python, por exemplo) para ler e gravar o conteúdo e receber imagens (conferindo tipo e tamanho).
+- **Regerar:** depois de cada gravação, rodar `python3 gerador/site_gerar.py` numa pasta nova e trocar a publicada.
+- **Histórico e backup:** manter este repositório no servidor e fazer um commit a cada gravação (pode continuar
+  enviando ao GitHub).
+- Sem banco de dados: o conteúdo continua em JSON. No editor, só o objeto `Repositorio` de `admin/admin.js` muda.
+
+Caminho intermediário: o servidor só hospeda e copia a versão publicada no GitHub quando ela muda (`git pull` e o
+gerador, de tempos em tempos ou por webhook); a edição continua pelo editor atual.
 
 ## Versão completa (uso interno)
 
