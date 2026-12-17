@@ -3,8 +3,11 @@
 Site dos grupos de pesquisa em inteligência artificial do LAMCE (COPPE/UFRJ): **Sobre nós** e uma página por grupo
 (Rocha Digital, Sísmica e Modelagem ambiental), cada uma com Sobre o grupo, Equipe e Newsletter.
 
-Este repositório guarda o conteúdo (textos e imagens) e o gerador. O site é HTML estático: o gerador monta as páginas
-no computador, e elas abrem com duplo clique em `index.html`, sem Python nem servidor.
+Este repositório guarda o conteúdo (textos e imagens) e o gerador. O site é HTML estático: o gerador monta as páginas,
+que abrem com duplo clique em `index.html`, sem Python nem servidor.
+
+Publicado em <https://luancvieira.github.io/site_rocha/>. A cada envio ao ramo `main`, o GitHub confere o conteúdo e,
+se estiver tudo certo, gera e publica o site em 1 a 2 minutos ([`publicar.yml`](.github/workflows/publicar.yml)).
 
 ## Atualizar o site (resumo)
 
@@ -13,7 +16,7 @@ git pull                                     # 1. traz a versão mais recente
                                              # 2. edite conteudo/*.json e ponha as imagens novas em imagens/
 python gerador/site_gerar.py --verificar     # 3. confere o conteúdo
 python gerador/site_gerar.py --servir        # 4. mostra o site no navegador (Ctrl+C para parar)
-git add -A                                   # 5. envia a alteração
+git add -A                                   # 5. envia a alteração (o GitHub confere de novo e publica)
 git commit -m "Novo artigo: título curto"
 git push
 ```
@@ -27,8 +30,8 @@ Os passos estão detalhados abaixo. Quem preferir não usar a linha de comando p
    to PATH* na instalação. O gerador usa só a biblioteca padrão; não há nada para instalar com `pip`. Se o comando
    `python` não for reconhecido no Windows, use `py`.
 2. **Git** ([git-scm.com](https://git-scm.com/downloads)) ou o GitHub Desktop.
-3. **Acesso:** o repositório é privado. Peça a quem o administra para incluir sua conta do GitHub em
-   *Settings → Collaborators*.
+3. **Acesso:** para enviar alterações, sua conta do GitHub precisa ser colaboradora do repositório. Peça a quem o
+   administra para incluí-la em *Settings → Collaborators*.
 4. **Cópia no computador:**
 
    ```
@@ -53,8 +56,9 @@ Os comandos deste README rodam na pasta `site_rocha` (a raiz do repositório).
 5. **Envie:** `git add -A`, `git commit -m "o que mudou"` e `git push`. Se o `git push` recusar porque alguém enviou
    antes, rode `git pull` e depois `git push` de novo.
 
-A cada envio, o GitHub roda o mesmo teste ([`testar.yml`](.github/workflows/testar.yml)). Se o commit aparecer com um
-**X vermelho**, abra a aba **Actions** do repositório para ver o que corrigir.
+A cada envio, o GitHub roda o mesmo teste e, no ramo `main`, publica o site em 1 a 2 minutos
+([`publicar.yml`](.github/workflows/publicar.yml)). Se o commit aparecer com um **X vermelho**, o site publicado não
+mudou: abra a aba **Actions** do repositório para ver o que corrigir.
 
 ## Opções de teste
 
@@ -75,7 +79,7 @@ A pasta `_site/` não vai para o repositório: ela é refeita a cada geração.
 | `imagens/<grupo>/` | `equipe/` (fotos), `artigos/` (figuras dos trabalhos) e `newsletter/` (imagens das postagens) |
 | `imagens/comum/` | `parceiros/` (logos do rodapé) e `modelo/` (foto padrão de quem ainda não tem foto) |
 | `gerador/site_gerar.py` | Gera o site e faz os testes; o estilo e as cores (modo claro e escuro) também ficam nele |
-| `.github/workflows/testar.yml` | Teste automático no GitHub a cada envio |
+| `.github/workflows/publicar.yml` | Teste a cada envio e publicação no GitHub Pages (ramo `main`) |
 
 **`conteudo/geral.json`**
 
@@ -215,9 +219,17 @@ O `--verificar` mostra a linha e a coluna do erro.
 - Antes do commit: `git restore conteudo/rocha_digital.json` volta o arquivo à última versão enviada.
 - Depois do envio: `git log --oneline` mostra os commits. `git revert <código>` seguido de `git push` desfaz um deles.
 
+## Publicação no GitHub Pages (configuração, uma vez)
+
+Em *Settings → Pages → Build and deployment*, a opção *Source* deve ser **GitHub Actions**. Com *Deploy from a
+branch*, o GitHub mostra este README no lugar do site, porque o site é gerado e não fica pronto no repositório. No
+plano gratuito do GitHub, o Pages só funciona com o repositório público; com o repositório privado, é preciso um plano
+pago (Pro, Team ou Enterprise), e o site publicado continua aberto a todos.
+
 ## Site final (servidor do LAMCE)
 
-O site que vai para o servidor do LAMCE é a versão completa do grupo Rocha Digital: o mesmo conteúdo deste
+O site publicado no GitHub Pages não tem as abas de dados. O site que vai para o servidor do LAMCE é a versão
+completa do grupo Rocha Digital: o mesmo conteúdo deste
 repositório mais as abas de dados, que ficam só no computador de quem cuida delas e não vêm para o GitHub. Depois do
 envio (`git push`), essa pessoa traz a versão nova (`git pull`) e gera o site completo com o script dela, que chama a
 função `gerar` de `gerador/site_gerar.py` com o parâmetro `completo`. O envio ao servidor (por FTP) será definido

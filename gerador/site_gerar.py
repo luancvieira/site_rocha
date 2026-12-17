@@ -4,8 +4,8 @@ Uso, na raiz do repositório:
   python gerador/site_gerar.py               gera o site em _site/ (abra _site/index.html com duplo clique)
   python gerador/site_gerar.py --verificar   só confere o conteúdo (JSON, campos, datas, links, imagens); não grava nada
   python gerador/site_gerar.py --servir      gera e abre o site no navegador (http://localhost:8000); Ctrl+C para parar
-O README explica como atualizar o conteúdo. No GitHub, o workflow .github/workflows/testar.yml faz a mesma
-conferência a cada push.
+O README explica como atualizar o conteúdo. No GitHub, o workflow .github/workflows/publicar.yml faz a mesma
+conferência a cada push e, no ramo main, gera e publica o site no GitHub Pages.
 
 Onde fica cada coisa (no repositório)
   conteudo/geral.json          título, Sobre nós, grupos (nome e resumo do cartão), parceiros e LinkedIn do rodapé

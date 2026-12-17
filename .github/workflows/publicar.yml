@@ -1,0 +1,48 @@
+# A cada envio (git push), confere o conteúdo com "python gerador/site_gerar.py --verificar", o mesmo teste do
+# computador. No ramo main, se o teste passar, gera o site e publica no GitHub Pages (1 a 2 minutos). Se o teste
+# falhar, o commit aparece com um X vermelho, o motivo fica na aba Actions e o site publicado não muda.
+# Requer, uma vez: Settings > Pages > Build and deployment > Source: GitHub Actions. (Com "Deploy from a branch", o
+# GitHub mostra o README do repositório em vez do site.) Também dá para rodar pela aba Actions (Run workflow).
+name: Testar e publicar
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Conferir o conteúdo
+        run: python3 gerador/site_gerar.py --verificar
+
+  publicar:
+    needs: testar
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    # uma publicação por vez; se chegarem várias alterações seguidas, publica a mais recente
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Gerar o site
+        run: python3 gerador/site_gerar.py
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v5
