@@ -43,6 +43,8 @@
           "url": "https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/EXOCYD"
         }
       ],
+      "figura": "aiig_2026.jpg",
+      "credito": "Figura de Barros et al. (2026), Artificial Intelligence in Geosciences, licença CC BY-NC-ND 4.0.",
       "abstract": "Recent advances in deep learning (DL) have been fostered by open benchmark datasets that allow reproducible and systematic evaluation of models. Despite the increasing adoption of DL methods in geophysics, publicly available benchmark datasets are still scarce, particularly for seismic denoising involving real swell noise. In this work, we present an open benchmark dataset and a reproducible experimental protocol to evaluate deep learning-based seismic denoising methods. The dataset consists of four synthetic seismic data that are combined with two real swell noise files at four signal-to-noise ratio levels. The proposed evaluation protocol comprises 32 independent training and test configurations, constructed to ensure strict separation between training and test data, without reuse of any feature of the training data in the test data. We also introduce an evaluation metric designed to better quantify signal removal. Results obtained using well-known deep learning models are provided as a baseline for future comparative studies. The results show that noise removal performance depends heavily on both acquisition characteristics and noise level, highlighting the need for standardized benchmarks and evaluation criteria in seismic data denoising research.",
       "idioma": "en"
     },
