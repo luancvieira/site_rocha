@@ -1717,6 +1717,16 @@ def servir(saida, porta):
         servidor.server_close()
 
 
+def limpar_saida(saida):
+    """Apaga a pasta de saída padrão (_site) antes de gerar: ela é só saída, e assim não sobra página nem imagem antiga."""
+    if not saida.exists():
+        return
+    try:
+        shutil.rmtree(saida)
+    except OSError as e:
+        print(f"  AVISO: não consegui limpar {saida} ({e}); arquivos antigos podem ter ficado")
+
+
 def main():
     for saida in (sys.stdout, sys.stderr):   # acentos certos também quando a saída vai para arquivo ou outro programa
         if hasattr(saida, "reconfigure"):
@@ -1737,6 +1747,8 @@ def main():
         sys.exit(1 if erros else 0)
     if not legivel:
         sys.exit("O site não foi gerado: corrija os erros acima.")
+    if Path(a.saida).resolve() == (RAIZ / "_site").resolve():
+        limpar_saida(Path(a.saida))
     try:
         gerar(Path(a.saida), Path(a.conteudo), Path(a.imagens))
     except Exception as e:
