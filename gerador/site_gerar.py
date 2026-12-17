@@ -27,8 +27,9 @@ Textos: nos campos de texto corrido (descrição, Sobre nós, áreas de atuaçã
 *itálico* e [texto](https://link) viram HTML. Nomes, títulos, bios e abstracts saem como estão.
 O site gerado é estático: abre com duplo clique em index.html, sem Python.
 
-O site completo do grupo Rocha Digital (com as abas restritas e o login delas) é gerado fora do repositório, chamando gerar() com o parâmetro completo (ver site_gerar.py na pasta registro do projeto). O login
-dele fica num arquivo à parte, login/login.js, que pode ser trocado pelo login de um servidor sem mexer no resto.
+O site completo do grupo Rocha Digital (com as abas restritas e o login delas) é gerado fora do repositório,
+chamando gerar() com o parâmetro completo (ver site_gerar.py na pasta registro do projeto). O login dele fica num
+arquivo à parte, login/login.js, que pode ser trocado pelo login de um servidor sem mexer no resto.
 """
 import argparse
 import hashlib
