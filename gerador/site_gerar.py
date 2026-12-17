@@ -125,9 +125,18 @@ class Conteudo:
         self.completos = mais_novos_primeiro(itens(pr, "completos", "titulo"))
         self.resumos = mais_novos_primeiro(itens(pr, "resumos", "titulo"))
         self.projetos = itens(arquivo("projetos"), "projetos", "titulo")
-        self.conjuntos = mais_novos_primeiro(itens(arquivo("dados"), "conjuntos", "titulo"))
+        dados = arquivo("dados")
+        self.conjuntos = mais_novos_primeiro(itens(dados, "conjuntos", "titulo"))
         self.postagens = mais_novos_primeiro(itens(arquivo("newsletter"), "postagens", "titulo"))
         self.links_extra = {}   # links só do site completo, por id do trabalho
+
+        def ordem_recurso(x):   # códigos e aplicações: a data (ou ano) do item ou, sem ela, a do artigo
+            if x.get("data") or x.get("ano"):
+                return quando(x)
+            a = self.trabalho(x.get("artigo"))
+            return quando(a) if a else (0, 0, 0)
+        self.codigos = sorted(itens(dados, "codigos", "titulo"), key=ordem_recurso, reverse=True)
+        self.aplicacoes = sorted(itens(dados, "aplicacoes", "titulo"), key=ordem_recurso, reverse=True)
 
     def pessoas(self):
         return ([self.coordenador] if self.coordenador else []) + self.equipe
@@ -136,7 +145,7 @@ class Conteudo:
         return next((p for p in self.pessoas() if pid(p) == mid), None) if mid else None
 
     def trabalho(self, tid):
-        """Artigo ou trabalho completo pelo id (usado no link do conjunto de dados para o artigo)."""
+        """Artigo ou trabalho completo pelo id (usado nos links da aba Dados para o artigo)."""
         return next((a for a in self.artigos + self.revisao + self.completos if a.get("id") == tid), None) if tid else None
 
 
@@ -275,6 +284,11 @@ ICO_PROXIMA = ('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 
                'stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>')
 ICO_PAUSA = ('<svg class="ico-pausa" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke="currentColor" '
              'stroke-width="2.6" stroke-linecap="round"/></svg>')
+ICO_CODIGO = ('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16" fill="none" '
+              'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>')
+ICO_APLICACAO = ('<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" fill="none" '
+                 'stroke="currentColor" stroke-width="2"/><path d="M8 20h8M12 16v4" stroke="currentColor" stroke-width="2" '
+                 'stroke-linecap="round"/></svg>')
 ICO_PLAY = '<svg class="ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>'
 
 
@@ -657,12 +671,55 @@ def pagina_projetos(c):
 </section>'''
 
 
+def card_recurso(c, r, tipo):
+    """Cartão de um código (tipo "codigo") ou de uma aplicação (tipo "aplicacao"): nome, descrição, artigo de origem e
+    links (o código ou a aplicação e o artigo relacionado)."""
+    url = (r.get("url") or "").strip()
+    ico, botao = (ICO_CODIGO, "Ver o código") if tipo == "codigo" else (ICO_APLICACAO, "Abrir a aplicação")
+    titulo = f'<a href="{esc(url)}" target="_blank" rel="noopener">{esc(r["titulo"])}</a>' if url else esc(r["titulo"])
+    if not url:
+        links = []
+    elif tipo == "codigo":
+        links = [pill(botao, url)]   # com o ícone do GitHub, se o código estiver lá
+    else:
+        links = [f'<a class="pill" href="{esc(url)}" target="_blank" rel="noopener">{ICO_APLICACAO}{esc(botao)}</a>']
+    origem = ""
+    a = c.trabalho(r.get("artigo"))
+    if a:
+        links.append(link_aba("Artigo relacionado", "producoes", r["artigo"]))
+        origem = f'<p class="origem">Artigo: <em>{esc(a["titulo"])}</em> ({esc(str(a.get("ano", "")))})</p>'
+    desc = (r.get("descricao") or "").strip()
+    desc = f'<p class="desc">{formatar(desc)}</p>' if desc else ""
+    return f'''<article class="recurso" id="{esc(r.get("id") or slug(r["titulo"]))}">
+  <h3><span class="ico">{ico}</span>{titulo}</h3>
+  {desc}
+  {origem}
+  <div class="links">{"".join(links)}</div>
+</article>'''
+
+
 def pagina_dados(c, saida):
-    """Dados: conjuntos de dados abertos, cada um com repositório, licença, DOI, autores e descrição."""
-    cartoes = "".join(card_conjunto(c, d, saida) for d in c.conjuntos) or vazio()
-    return f'''<section id="dados">
-  <h2>Dados</h2>
-  {cartoes}
+    """Dados, em três seções: dados públicos para pesquisa (conjuntos de dados, com repositório, licença, autores e
+    descrição), códigos desenvolvidos nos artigos e aplicações para visualizar resultados de artigos. Só aparecem as
+    seções que têm itens; sem nenhuma, "Em desenvolvimento."."""
+    partes = []   # (âncora, título, html)
+    if c.conjuntos:
+        partes.append(("publicos", "Dados públicos para pesquisa", "".join(card_conjunto(c, d, saida) for d in c.conjuntos)))
+    if c.codigos:
+        partes.append(("codigos", "Códigos desenvolvidos nos artigos",
+                       '<div class="grade-recursos">' + "".join(card_recurso(c, r, "codigo") for r in c.codigos) + "</div>"))
+    if c.aplicacoes:
+        partes.append(("aplicacoes", "Aplicações para visualização de resultados de artigos",
+                       '<div class="grade-recursos">' + "".join(card_recurso(c, r, "aplicacao") for r in c.aplicacoes)
+                       + "</div>"))
+    menu = ""
+    if len(partes) > 1:
+        rotulos = {"publicos": "Dados públicos", "codigos": "Códigos", "aplicacoes": "Aplicações"}
+        menu = ('<nav class="sub" aria-label="Seções">' + "".join(f'<a href="#{k}">{rotulos[k]}</a>' for k, _, _ in partes)
+                + "</nav>\n")
+    corpo = "".join(f'\n  <section id="{k}"><h3 class="grupo">{esc(r)}</h3>{h}</section>' for k, r, h in partes) or vazio()
+    return f'''{menu}<section id="dados">
+  <h2>Dados</h2>{corpo}
 </section>'''
 
 
@@ -1625,6 +1682,21 @@ ul.congressos li > span:last-child { text-align: justify; }
 .linha-det h4.subgrupo { margin-top: 20px; }
 .credito { font-size: .78rem; color: var(--muted); margin: 16px 0 0; }
 
+/* dados: cartões de códigos e de aplicações */
+.grade-recursos { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.recurso { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  padding: 16px 18px; scroll-margin-top: 62px; }
+.recurso h3 { display: flex; align-items: center; gap: 10px; font-size: 1.08rem; margin: 0 0 8px; line-height: 1.3;
+  overflow-wrap: anywhere; }
+.recurso h3 a { color: var(--text); text-decoration: none; }
+.recurso h3 a:hover { color: var(--accent); }
+.recurso .ico { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px;
+  border-radius: 8px; background: var(--soft); color: var(--accent); }
+.recurso .ico svg { width: 20px; height: 20px; }
+.recurso .desc { font-size: .92rem; margin: 0 0 8px; text-align: justify; hyphens: auto; }
+.recurso .origem { font-size: .84rem; color: var(--muted); margin: 0; }
+.recurso .links { margin-top: auto; padding-top: 12px; }
+
 /* projetos: filtro por tipo e lista em andamento / concluídos */
 .filtros { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; }
 .filtros[hidden] { display: none; }
@@ -1773,15 +1845,17 @@ CHAVES_RESUMO = {"id", "ano", "data", "titulo", "autores", "evento", "doi"}
 CHAVES_PROJETO = {"inicio", "fim", "tipo", "titulo", "descricao"}
 CHAVES_CONJUNTO = {"id", "ano", "data", "titulo", "autores", "repositorio", "licenca", "doi", "url", "artigo", "links", "figura",
                    "credito", "descricao", "idioma"}
+CHAVES_RECURSO = {"id", "ano", "data", "titulo", "descricao", "url", "artigo"}   # códigos e aplicações (dados.json)
 CHAVES_POSTAGEM = {"id", "data", "autor", "tags", "titulo", "imagem", "paragrafos", "prazos", "links"}
 # arquivos de conteudo/ além de geral.json: arquivo -> (onde aparece, chaves de primeiro nível)
 ARQUIVOS = {"linhas.json": ("a parte Linhas de pesquisa de Sobre nós", {"linhas"}),
             "equipe.json": ("a aba Equipe", {"coordenador", "equipe"}),
             "producoes.json": ("a aba Produções bibliográficas", {"artigos", "revisao", "completos", "resumos"}),
             "projetos.json": ("a aba Projetos", {"projetos"}),
-            "dados.json": ("a aba Dados", {"conjuntos"}),
+            "dados.json": ("a aba Dados", {"conjuntos", "codigos", "aplicacoes"}),
             "newsletter.json": ("a aba Newsletter", {"postagens"})}
 SECOES_PRODUCOES = {"producoes", "artigos", "revisao", "congressos"}   # âncoras das seções da aba Produções
+SECOES_DADOS = {"dados", "publicos", "codigos", "aplicacoes"}             # âncoras das seções da aba Dados
 IMAGEM_GRANDE = 1_000_000   # bytes: acima disso, a imagem deixa o site lento
 
 
@@ -2097,9 +2171,34 @@ def verificar_conteudo(conteudo=RAIZ / "conteudo", imagens=RAIZ / "imagens", ger
             imagem(onde, x.get("figura"), "dados")
             idioma_ok(onde, x.get("idioma"))
             ancora = x.get("id") or slug(x["titulo"])
+            if ancora in SECOES_DADOS:
+                avisos.append(f"{onde}: o id {ancora!r} é o nome de uma seção da aba; escolha outro")
             if ancora in ids:
                 avisos.append(f"{onde}: id {ancora!r} igual ao de {ids[ancora]}; use ids diferentes")
             ids[ancora] = onde
+        for secao in ("codigos", "aplicacoes"):
+            for i, x in objetos("dados.json", d.get(secao), secao):
+                onde = rotulo("dados.json", secao, i, x)
+                chaves(onde, x, CHAVES_RECURSO)
+                if not x.get("titulo"):
+                    avisos.append(f"{onde}: sem título, o item não aparece")
+                    continue
+                texto_ok(onde, x.get("titulo"), "titulo")
+                texto_ok(onde, x.get("descricao"), "descricao")
+                if not x.get("url"):
+                    avisos.append(f"{onde}: sem url, o item fica sem link")
+                link(onde, "url", x.get("url"))
+                if x.get("data") or x.get("ano"):
+                    ano_ok(onde, x)
+                if x.get("artigo") and x["artigo"] not in trabalhos:
+                    avisos.append(f"{onde}: artigo {x['artigo']!r} não é o id de nenhum artigo ou trabalho completo de "
+                                  "producoes.json; o link para o artigo não aparece")
+                ancora = x.get("id") or slug(x["titulo"])
+                if ancora in SECOES_DADOS:
+                    avisos.append(f"{onde}: o id {ancora!r} é o nome de uma seção da aba; escolha outro")
+                if ancora in ids:
+                    avisos.append(f"{onde}: id {ancora!r} igual ao de {ids[ancora]}; use ids diferentes")
+                ids[ancora] = onde
 
     # ---- newsletter.json ----
     d = arquivo("newsletter.json")

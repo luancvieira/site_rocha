@@ -82,7 +82,7 @@ Um arquivo por aba. Se um deles faltar ou estiver vazio, a aba aparece como "Em 
 | `conteudo/equipe.json` | Equipe: coordenação e membros |
 | `conteudo/producoes.json` | Produções bibliográficas: artigos, artigos sob revisão, trabalhos completos e resumos |
 | `conteudo/projetos.json` | Projetos |
-| `conteudo/dados.json` | Dados: conjuntos de dados abertos |
+| `conteudo/dados.json` | Dados: conjuntos de dados públicos, códigos dos artigos e aplicações de visualização |
 | `conteudo/newsletter.json` | Newsletter: postagens |
 | `imagens/` | Uma pasta por tipo: `linhas/`, `equipe/`, `producoes/`, `dados/`, `newsletter/`, `parceiros/` e `modelo/` (foto padrão de quem ainda não tem foto) |
 | `gerador/site_gerar.py` | Gera o site e faz os testes; o estilo e as cores (modo claro e escuro) também ficam nele |
@@ -110,7 +110,9 @@ Um arquivo por aba. Se um deles faltar ou estiver vazio, a aba aparece como "Em 
 | `producoes.json` › `completos` | Trabalhos em congressos › Trabalhos completos (mesmo formato de `artigos`) |
 | `producoes.json` › `resumos` | Trabalhos em congressos › Resumos apresentados |
 | `projetos.json` › `projetos` | Projetos: em andamento (sem ano de fim) e concluídos, do mais novo para o mais antigo (automático), com filtro por tipo |
-| `dados.json` › `conjuntos` | Dados |
+| `dados.json` › `conjuntos` | Dados › Dados públicos para pesquisa |
+| `dados.json` › `codigos` | Dados › Códigos desenvolvidos nos artigos (na ordem dos artigos, do mais novo para o mais antigo) |
+| `dados.json` › `aplicacoes` | Dados › Aplicações para visualização de resultados de artigos (mesma ordem) |
 | `newsletter.json` › `postagens` | Newsletter |
 
 Trabalhos, resumos, conjuntos de dados e postagens aparecem sempre do mais novo para o mais antigo, pela `data`
@@ -206,6 +208,22 @@ uso podem ser apagados ou ficar vazios (`""`).
 - `url`: a página dos dados, aberta pelo título e pelo botão *Acessar os dados*. Sem `url`, os dois levam ao DOI.
 - `artigo`: o `id` de um artigo de `producoes.json`; aparece o botão *Artigo relacionado*.
 - `figura`: arquivo em `imagens/dados/`, ou `producoes/<arquivo>` para usar a figura de um artigo.
+
+**Código ou aplicação** (em `codigos` ou em `aplicacoes` de `dados.json`):
+
+```json
+{
+  "id": "codigo_nome_curto",
+  "titulo": "usuario/repositorio",
+  "descricao": "Uma ou duas frases sobre o código ou a aplicação.",
+  "url": "https://github.com/usuario/repositorio",
+  "artigo": "nome_curto_2026"
+}
+```
+
+- `url`: o repositório (botão *Ver o código*) ou o endereço da aplicação (botão *Abrir a aplicação*).
+- `artigo`: o `id` do artigo de `producoes.json`; o cartão mostra o título dele e o botão *Artigo relacionado*, e a
+  ordem segue a data do artigo.
 
 **Membro da equipe** (em `equipe` de `equipe.json`; a foto vai para `imagens/equipe/`):
 

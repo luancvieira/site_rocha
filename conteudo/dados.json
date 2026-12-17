@@ -187,5 +187,30 @@
       ],
       "idioma": "en"
     }
+  ],
+  "codigos": [
+    {
+      "id": "codigo_fast_to_long",
+      "titulo": "luancvieira/image-denoising",
+      "descricao": "Código em Python do artigo Fast-to-Long: restauração, com aprendizado profundo, de imagens de micro-CT de aquisição rápida, tendo como referência as aquisições longas.",
+      "url": "https://github.com/luancvieira/image-denoising",
+      "artigo": "preprint_2026"
+    },
+    {
+      "id": "codigo_heterogeneidade",
+      "titulo": "luancvieira/Textural-Heterogeneity-Measure",
+      "descricao": "Código em Python da medida de heterogeneidade textural de amostras de rocha baseada em entropia, calculada a partir de imagens de micro-CT.",
+      "url": "https://github.com/luancvieira/Textural-Heterogeneity-Measure",
+      "artigo": "tipm_2025"
+    }
+  ],
+  "aplicacoes": [
+    {
+      "id": "visualizador_fast_to_long",
+      "titulo": "Visualizador de amostras Fast-to-Long",
+      "descricao": "Cortes centrais dos 12 plugues de carbonato: aquisições rápida (2 min 35 s), intermediária (8 min) e de referência (60 min), volumes restaurados pelos modelos, mapas de erro e segmentações, com comparação lado a lado de dois volumes.",
+      "url": "https://luancvieira.github.io/image-denoising/",
+      "artigo": "preprint_2026"
+    }
   ]
 }
