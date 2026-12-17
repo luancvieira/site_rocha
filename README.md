@@ -14,7 +14,7 @@ repositório (workflow [`publicar.yml`](.github/workflows/publicar.yml)).
 | `conteudo/<grupo>.json` | página do grupo: descrição, áreas de atuação, coordenação, equipe, produção bibliográfica e newsletter |
 | `imagens/<grupo>/` | `equipe/` (fotos), `artigos/` (figuras) e `newsletter/` (imagens das postagens) |
 | `imagens/comum/` | `parceiros/` (logos) e `modelo/` (foto padrão de quem ainda não tem foto) |
-| `admin/` | editor pelo navegador (`…/site_rocha/admin/`) |
+| `admin/` | editor pelo navegador (`…/site_rocha/admin/`); o login dele fica à parte, em `admin/login.js` |
 | `gerador/site_gerar.py` | gera as páginas (HTML estático) a partir de `conteudo/` e `imagens/` |
 | `gerador/admin_acessos.py` | cria `admin/acessos.json` (usuários e senhas do editor) |
 
@@ -40,8 +40,8 @@ guardada no navegador). As cores ficam em variáveis CSS: `TEMA_CSS` em `gerador
 
 ## O que acontece quando um admin salva
 
-1. **Login:** usuário e senha abrem, no navegador, a cópia cifrada do token do GitHub guardada em `admin/acessos.json`.
-   O token fica só na memória da página.
+1. **Login** (`admin/login.js`): usuário e senha abrem, no navegador, a cópia cifrada do token do GitHub guardada em
+   `admin/acessos.json`. O token fica só na memória da página.
 2. **Edição:** o editor lê `conteudo/<página>.json` pela API do GitHub e mostra o formulário.
 3. **Salvar e publicar:** o editor confere se ninguém salvou a mesma página nesse meio-tempo, reduz as imagens novas
    no navegador e grava num único commit o JSON, as imagens novas e a remoção das imagens que deixaram de ser usadas.
@@ -78,6 +78,28 @@ um acesso, use `--papeis sismica`, por exemplo. Grupo novo criado pelo admin ger
 token, que pode alterar o repositório inteiro. Repasse os logins só a pessoas de confiança e troque as senhas quando
 alguém sair da equipe.
 
+## Login à parte (para o TI do LAMCE)
+
+O login fica em arquivos separados, para poder ser trocado (pelo login do servidor do LAMCE, por exemplo) sem mexer no
+resto do site. Se um deles faltar ou der erro, o resto continua funcionando; só aquele login fica indisponível.
+
+**Editor: `admin/login.js`.** O editor (`admin/admin.js`) só usa estas duas funções de `window.IA_LAMCE_EDITOR_LOGIN`:
+
+| Função | O que faz |
+| --- | --- |
+| `iniciar()` | Prepara o login e devolve `Promise<{papel: nome}>` com os acessos que existem (`geral` = Admin geral; os demais, ids de grupo). Pode devolver `{}`. Se o login não puder funcionar, lança `Error(mensagem)`. |
+| `entrar(usuario, senha)` | Devolve `Promise<{papel, nome, credencial}>` ou lança `Error(mensagem)` se não conferir. `credencial` é o que o objeto `Repositorio` usa para ler e gravar (hoje, o token do GitHub). |
+
+O `login.js` atual abre o token guardado em `admin/acessos.json` (ver acima). Com um servidor, `entrar` pode chamar o
+serviço do servidor (`fetch("/api/login", …)`) e devolver o acesso da pessoa. Se o servidor também passar a gravar os
+arquivos, troque ainda o objeto `Repositorio` de `admin/admin.js`; as telas do editor continuam as mesmas. Se o login
+chamar outro endereço, inclua-o em `connect-src` no `Content-Security-Policy` de `admin/index.html`.
+
+**Dados (versão completa): `login/login.js`.** Na versão completa, com abas restritas, o login dos dados também fica
+à parte, em `login/login.js` (`escrever_login` em `gerador/site_gerar.py`). O `index.html` só usa
+`window.IA_LAMCE_LOGIN`: `ativo()`, `entrar(usuario, senha)`, `sair()` e, opcional, `irParaLogin(aba)`. Gerar o site
+de novo não sobrescreve um `login/login.js` trocado (sem a primeira linha do login padrão).
+
 ## Servidor próprio (LAMCE)
 
 Para o site ficar no LAMCE e ser atualizado lá, o servidor faz o papel do GitHub:
@@ -90,7 +112,8 @@ Para o site ficar no LAMCE e ser atualizado lá, o servidor faz o papel do GitHu
 - **Regerar:** depois de cada gravação, rodar `python3 gerador/site_gerar.py` numa pasta nova e trocar a publicada.
 - **Histórico e backup:** manter este repositório no servidor e fazer um commit a cada gravação (pode continuar
   enviando ao GitHub).
-- Sem banco de dados: o conteúdo continua em JSON. No editor, só o objeto `Repositorio` de `admin/admin.js` muda.
+- Sem banco de dados: o conteúdo continua em JSON. No editor, mudam só `admin/login.js` (login) e o objeto
+  `Repositorio` de `admin/admin.js` (leitura e gravação).
 
 Caminho intermediário: o servidor só hospeda e copia a versão publicada no GitHub quando ela muda (`git pull` e o
 gerador, de tempos em tempos ou por webhook); a edição continua pelo editor atual.

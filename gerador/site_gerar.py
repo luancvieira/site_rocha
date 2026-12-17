@@ -16,6 +16,7 @@ O que sai (na pasta de saída)
   index.html                   menu: Sobre nós e uma aba por grupo (sub-abas Sobre o grupo, Equipe e Newsletter);
                                à direita, o botão Login, que abre login/index.html
   login/index.html             opções de acesso: dados do Rocha Digital e os editores (admin geral e de cada grupo)
+  login/login.js               só no site completo: o login dos dados, num arquivo à parte (ver escrever_login)
   sobre/index.html             Sobre nós (geral), com os cartões dos grupos
   <grupo>/index.html, equipe.html e newsletter.html
   comum/style.css e comum/img/ estilo e imagens comuns; <grupo>/img/ imagens do grupo
@@ -26,7 +27,8 @@ Textos: nos campos de texto corrido (descrição, Sobre nós, áreas de atuaçã
 O site gerado é estático: abre com duplo clique em index.html, sem Python.
 
 O site completo do grupo Rocha Digital (com abas restritas e login próprio) é gerado fora do repositório, chamando
-gerar() com o parâmetro completo (ver site_gerar.py na pasta registro do projeto).
+gerar() com o parâmetro completo (ver site_gerar.py na pasta registro do projeto). O login dele fica num arquivo à
+parte, login/login.js, que pode ser trocado pelo login de um servidor sem mexer no resto do site.
 """
 import argparse
 import hashlib
@@ -693,6 +695,7 @@ SHELL_CSS_LOGIN = """  /* sem login: Sobre nós e os grupos; com login: só as a
     font-weight: 400; border: 1px solid var(--line-forte); border-radius: 8px; background: var(--bg); color: var(--text); }
   dialog input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
   .erro { color: var(--erro); font-size: .88rem; margin: -4px 0 10px; }
+  #login-campos[hidden] + .erro { margin-top: 0; }
   .acoes { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
   .acoes button { font: inherit; border-radius: 999px; padding: 7px 16px; cursor: pointer; border: 1px solid var(--line);
     background: var(--surface); color: var(--text); }
@@ -702,12 +705,15 @@ SHELL_CSS_LOGIN = """  /* sem login: Sobre nós e os grupos; com login: só as a
 DIALOGO_LOGIN = """<dialog id="dlg-login" aria-labelledby="dlg-titulo">
   <form id="form-login">
     <h2 id="dlg-titulo">Login</h2>
-    <label>Usuário<input id="login-usuario" name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
-    <label>Senha<input id="login-senha" name="senha" type="password" autocomplete="current-password" required></label>
-    <p id="login-erro" class="erro" hidden>Usuário ou senha incorretos.</p>
-    <div class="acoes"><button type="button" id="login-cancelar">Cancelar</button><button type="submit" class="primario">Entrar</button></div>
+    <div id="login-campos">
+      <label>Usuário<input id="login-usuario" name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+      <label>Senha<input id="login-senha" name="senha" type="password" autocomplete="current-password" required></label>
+    </div>
+    <p id="login-erro" class="erro" role="alert" hidden></p>
+    <div class="acoes"><button type="button" id="login-cancelar">Cancelar</button><button type="submit" id="login-entrar" class="primario">Entrar</button></div>
   </form>
 </dialog>
+<script src="login/login.js"></script>
 """
 
 SHELL_JS = """  // Cada página é um HTML estático independente, aberto num iframe (funciona com duplo clique, sem servidor).
@@ -798,61 +804,90 @@ SHELL_JS_PUBLICO = """  // versão pública: sem abas restritas; o cartão "Dado
   const INICIO_LOGADO = "sobre";
   let pendente = null;
   function logado() { return false; }
+  function iniciarLogin() { return Promise.resolve(); }
   function pedirLogin() {}
   function entrarDados() {}
   function mostrarConta() {}
 """
 
-SHELL_JS_LOGIN = """  // Login dos dados: sem login aparecem Sobre nós e os grupos; com login, só as abas restritas.
-  // O site é estático, então esse login só mostra ou esconde as abas: os arquivos delas continuam acessíveis a quem
-  // souber o endereço. A senha não fica aqui, só o hash SHA-256 de "rocha-digital:<usuário>:<senha>" (usuário em
-  // minúsculas), gravado por site_login_definir.py.
-  const ACESSOS = @@ACESSOS@@;   // site_login_definir.py
-  const SAL = "rocha-digital";
+SHELL_JS_LOGIN = """  // Login dos dados (abas restritas). Quem confere usuário e senha é login/login.js (window.IA_LAMCE_LOGIN), um
+  // arquivo à parte que pode ser trocado pelo login de um servidor; aqui fica só a tela: sem login aparecem Sobre nós
+  // e os grupos; com login, só as abas restritas. Se login.js faltar, der erro ou não responder, o resto do site
+  // funciona igual, só sem as abas restritas.
+  const LOGIN = window.IA_LAMCE_LOGIN || null;
   const INICIO_LOGADO = Object.keys(RESTRITAS)[0];
-
-  // SHA-256 (texto UTF-8 -> hex), em JavaScript puro para funcionar também com duplo clique (file://)
-  @@SHA256@@
-
-  const CHAVE = "rocha_digital_login";
-  let sessao = false;   // se o navegador bloquear o sessionStorage, o login vale só enquanto a página estiver aberta
-  function logado() { try { return sessionStorage.getItem(CHAVE) === "1" || sessao; } catch (e) { return sessao; } }
-  function marcar(v) {
-    sessao = v;
-    try { if (v) sessionStorage.setItem(CHAVE, "1"); else sessionStorage.removeItem(CHAVE); } catch (e) { /* sem storage */ }
+  const ESPERA_INICIO = 4000, ESPERA_ENTRAR = 20000;   // ms; depois disso, o login conta como sem resposta
+  let sessao = false;    // o login confirmou a entrada
+  let pendente = null;   // aba restrita pedida antes do login (link direto)
+  function logado() { return sessao; }
+  function perguntar(nome, espera, ...args) {   // chama login.js sem deixar um erro ou uma demora travar o site
+    return new Promise((ok, falha) => {
+      if (!LOGIN || typeof LOGIN[nome] !== "function") { falha(new Error(`login/login.js sem ${nome}()`)); return; }
+      const relogio = setTimeout(() => falha(new Error(`${nome}() não respondeu`)), espera);
+      Promise.resolve().then(() => LOGIN[nome](...args))
+        .then((v) => { clearTimeout(relogio); ok(v); }, (e) => { clearTimeout(relogio); falha(e); });
+    });
+  }
+  function iniciarLogin() {   // antes da primeira aba: já há sessão aberta?
+    if (!LOGIN) { console.warn("login/login.js não carregou: o site abre sem as abas restritas."); return Promise.resolve(); }
+    return perguntar("ativo", ESPERA_INICIO).then((v) => { sessao = v === true; }, (e) => console.warn("login:", e));
   }
 
   const dlg = document.getElementById("dlg-login");
+  const campos = document.getElementById("login-campos");
   const campoUsuario = document.getElementById("login-usuario");
   const campoSenha = document.getElementById("login-senha");
   const erro = document.getElementById("login-erro");
+  const btnEntrar = document.getElementById("login-entrar");
+  const btnCancelar = document.getElementById("login-cancelar");
   const btnSair = document.getElementById("btn-sair");
-  let pendente = null;   // aba restrita pedida antes do login (link direto)
+  let conferindo = false;
 
   function mostrarConta(ok) {
     document.body.classList.toggle("logado", ok);
     btnLogin.hidden = ok; btnSair.hidden = !ok;
   }
   function pedirLogin() {
-    erro.hidden = true; campoSenha.value = "";
+    if (LOGIN && typeof LOGIN.irParaLogin === "function") {   // login em outra página (por exemplo, a do LAMCE)
+      try { LOGIN.irParaLogin(pendente || INICIO_LOGADO); } catch (e) { console.warn("login:", e); }
+      return;
+    }
+    const pronto = !!(LOGIN && typeof LOGIN.entrar === "function");
+    campos.hidden = !pronto; btnEntrar.hidden = !pronto;
+    btnCancelar.textContent = pronto ? "Cancelar" : "Fechar";
+    erro.textContent = "O login dos dados não está disponível agora.";
+    erro.hidden = pronto;
+    campoSenha.value = "";
     if (!dlg.open) dlg.showModal();
-    campoUsuario.focus();
+    (pronto ? campoUsuario : btnCancelar).focus();
   }
   function entrarDados() { pendente = null; pedirLogin(); }
-  document.getElementById("form-login").addEventListener("submit", (e) => {
+  document.getElementById("form-login").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const h = sha256(`${SAL}:${campoUsuario.value.trim().toLowerCase()}:${campoSenha.value}`);
-    if (!ACESSOS.includes(h)) { erro.hidden = false; campoSenha.value = ""; campoSenha.focus(); return; }
-    marcar(true);
+    if (conferindo) return;
+    conferindo = true; btnEntrar.disabled = true; erro.hidden = true;
+    let ok = false, falhou = false;
+    try { ok = (await perguntar("entrar", ESPERA_ENTRAR, campoUsuario.value.trim(), campoSenha.value)) === true; }
+    catch (err) { falhou = true; console.warn("login:", err); }
+    conferindo = false; btnEntrar.disabled = false;
+    if (!ok) {
+      erro.textContent = falhou ? "Não foi possível conferir agora. Tente de novo." : "Usuário ou senha incorretos.";
+      erro.hidden = false; campoSenha.value = ""; campoSenha.focus();
+      return;
+    }
+    sessao = true;
     const destino = pendente || INICIO_LOGADO;
     pendente = null; campoSenha.value = "";
-    dlg.close();
+    if (dlg.open) dlg.close();
     abrir(destino);
   });
-  document.getElementById("login-cancelar").onclick = () => dlg.close();
+  btnCancelar.onclick = () => dlg.close();
   dlg.addEventListener("close", () => { pendente = null; campoSenha.value = ""; });
-  btnSair.onclick = () => {
-    marcar(false);
+  btnSair.onclick = async () => {
+    btnSair.disabled = true;
+    try { await perguntar("sair", ESPERA_ENTRAR); } catch (e) { console.warn("login:", e); }
+    btnSair.disabled = false;
+    sessao = false;
     for (const id of Object.keys(RESTRITAS)) {     // descarrega as abas restritas
       const f = document.getElementById("q-" + id);
       if (f) { f.setAttribute("src", "about:blank"); delete f.dataset.carregado; }
@@ -873,9 +908,75 @@ SHELL_JS_INICIO = """  // endereço #grupo/página (o mesmo que o site escreve a
   let ini = q.get("aba") ? [q.get("aba"), q.get("pagina"), q.get("secao")] : lerHash();
   if (ini[0] === "sobre" && ini[2] && !["sobre", "grupos", "parceiros"].includes(ini[2]) && GRUPOS.includes("rocha_digital"))
     ini = ["rocha_digital", "sobre", ini[2]];   // links antigos, de quando o site era só do Rocha Digital
-  abrir(...ini);
-  if (q.get("login") === "dados") entrarDados();   // cartão "Dados Rocha Digital" aberto fora do site
+  iniciarLogin().then(() => {   // o login diz antes se já há sessão aberta
+    abrir(...ini);
+    if (q.get("login") === "dados") entrarDados();   // cartão "Dados Rocha Digital" aberto fora do site
+  });
 """
+
+# login padrão dos dados (site completo): arquivo à parte, que pode ser trocado sem mexer no resto do site
+MARCA_LOGIN = "// IA-LAMCE · login padrão dos dados"
+LOGIN_JS = MARCA_LOGIN + """ (gerado por site_gerar.py; apague esta linha se trocar o arquivo)
+/* Login dos Dados Rocha Digital (abas restritas do site completo).
+
+   Este é o único arquivo que decide quem entra: o site (index.html) só usa as funções de window.IA_LAMCE_LOGIN,
+   abaixo. Para usar o login de um servidor (o do LAMCE, por exemplo), troque este arquivo por outro com as mesmas
+   funções (exemplo no LEIAME.txt). Se ele faltar, der erro ou não responder, o site abre normalmente, só sem as abas
+   restritas.
+
+     ativo()                 -> Promise<boolean>  há uma sessão aberta? (o site pergunta ao abrir)
+     entrar(usuario, senha)  -> Promise<boolean>  confere usuário e senha; true = entrou
+     sair()                  -> Promise           encerra a sessão
+     irParaLogin(aba)        opcional: se existir, o site chama esta função em vez de mostrar a janela de usuário e
+                             senha (por exemplo, para ir à página de login do servidor, que depois volta para
+                             index.html?aba=<aba>)
+
+   Este login padrão funciona sem servidor, até com duplo clique no index.html: confere o hash SHA-256 de
+   "rocha-digital:<usuário>:<senha>" (usuário em minúsculas; a senha não fica aqui) e guarda a sessão no navegador
+   (sessionStorage, até fechar a aba). Ele só mostra ou esconde as abas: os arquivos delas continuam acessíveis a quem
+   souber o endereço. Os hashes são gravados por site_login_definir.py e mantidos quando o site é gerado de novo.
+*/
+(function () {
+  "use strict";
+  const ACESSOS = @@ACESSOS@@;   // site_login_definir.py
+  const SAL = "rocha-digital";
+  const CHAVE = "rocha_digital_login";
+
+  // SHA-256 (texto UTF-8 -> hex), em JavaScript puro para funcionar também com duplo clique (file://)
+  @@SHA256@@
+
+  let sessao = false;   // se o navegador bloquear o sessionStorage, a sessão vale enquanto a página estiver aberta
+  function marcar(v) {
+    sessao = v;
+    try { if (v) sessionStorage.setItem(CHAVE, "1"); else sessionStorage.removeItem(CHAVE); } catch (e) { /* sem storage */ }
+  }
+
+  window.IA_LAMCE_LOGIN = {
+    async ativo() {
+      try { return sessionStorage.getItem(CHAVE) === "1" || sessao; } catch (e) { return sessao; }
+    },
+    async entrar(usuario, senha) {
+      const ok = ACESSOS.includes(sha256(`${SAL}:${String(usuario).trim().toLowerCase()}:${senha}`));
+      if (ok) marcar(true);
+      return ok;
+    },
+    async sair() { marcar(false); },
+  };
+})();
+"""
+
+
+def escrever_login(saida, acessos):
+    """login/login.js do site completo: o login padrão, com os hashes de site_login_definir.py. Um login/login.js
+    trocado (sem a primeira linha do login padrão) fica como está. Devolve o caminho relativo do arquivo."""
+    destino = Path(saida) / "login" / "login.js"
+    if destino.exists() and not destino.read_text(encoding="utf-8", errors="replace").lstrip("﻿").startswith(MARCA_LOGIN):
+        print("  login/login.js não é o login padrão (foi trocado): mantido como está.")
+    else:
+        lista = "[" + ", ".join(f'"{h}"' for h in acessos) + "]"
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_text(LOGIN_JS.replace("@@ACESSOS@@", lista).replace("@@SHA256@@", SHA256_JS), encoding="utf-8")
+    return "login/login.js"
 
 
 def shell(geral, grupos, versao, completo=None):
@@ -890,9 +991,7 @@ def shell(geral, grupos, versao, completo=None):
     if completo:
         conta = (f'<button id="btn-login" type="button">{ICO_PESSOA}Login</button>\n'
                  f'    <button id="btn-sair" type="button" hidden>{ICO_SAIR}Sair</button>')
-        css, dialogo = SHELL_CSS + SHELL_CSS_LOGIN, DIALOGO_LOGIN
-        acessos = "[" + ", ".join(f'"{h}"' for h in completo.get("acessos", [])) + "]"
-        js_modo = SHELL_JS_LOGIN.replace("@@ACESSOS@@", acessos).replace("@@SHA256@@", SHA256_JS)
+        css, dialogo, js_modo = SHELL_CSS + SHELL_CSS_LOGIN, DIALOGO_LOGIN, SHELL_JS_LOGIN
     else:
         conta = f'<button id="btn-login" type="button">{ICO_PESSOA}Login</button>'
         css, dialogo, js_modo = SHELL_CSS, "", SHELL_JS_PUBLICO
@@ -978,7 +1077,8 @@ def gerar(saida, conteudo=RAIZ / "conteudo", imagens=RAIZ / "imagens", admin=RAI
 
     completo=None: versão pública (GitHub Pages), com o editor (admin/). Para o site completo do Rocha Digital,
     completo é um dict com restritas {aba: (rótulo, página)}, extras {aba: {parâmetro: valor padrão}},
-    links_extra {id do trabalho: [links]}, admin_url (endereço do editor publicado) e acessos (hashes do login).
+    links_extra {id do trabalho: [links]}, admin_url (endereço do editor publicado) e acessos (hashes do login
+    padrão, que vão para login/login.js; ver escrever_login).
     commit: identificador do commit publicado (no GitHub); vai para publicado.json, que o editor consulta para saber
     quando a alteração salva já está no ar."""
     saida = Path(saida)
@@ -1004,6 +1104,8 @@ def gerar(saida, conteudo=RAIZ / "conteudo", imagens=RAIZ / "imagens", admin=RAI
         destino.parent.mkdir(parents=True, exist_ok=True)
         destino.write_text(texto, encoding="utf-8")
     feitos |= set(paginas)
+    if completo:   # login dos dados: arquivo à parte, que pode ser trocado sem mexer no resto do site
+        feitos.add(escrever_login(saida, completo.get("acessos", [])))
     if not completo and Path(admin).is_dir():   # o editor vai junto na versão pública
         for arq in sorted(Path(admin).rglob("*")):
             if arq.is_file():

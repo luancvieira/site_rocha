@@ -1,20 +1,21 @@
 /* Editor do site IA-LAMCE (admin/).
 
    Funciona no próprio GitHub Pages, sem servidor:
-   - acessos.json guarda, para cada acesso (admin geral e um por grupo), o hash do usuário e uma cópia cifrada
-     (AES-GCM, com a chave derivada de usuário e senha por PBKDF2) do token do GitHub que grava no repositório.
-     Usuário e senha abrem essa cópia; o usuário define o acesso. O token fica só na memória desta página: recarregar
-     ou Sair pede usuário e senha de novo. acessos.json é criado por gerador/admin_acessos.py.
-   - Com o token, o editor lê conteudo/<página>.json pela API do GitHub. Ao salvar, grava o JSON e as imagens novas
-     num único commit; o workflow do repositório (.github/workflows/publicar.yml) gera e publica o site em 1–2 min.
+   - O login fica à parte, em login.js: usuário e senha -> o acesso (admin geral ou um grupo) e a credencial que lê e
+     grava no repositório (hoje, o token do GitHub, aberto a partir de acessos.json). Este arquivo só usa as funções de
+     window.IA_LAMCE_EDITOR_LOGIN; para outro login (o do servidor do LAMCE, por exemplo), basta trocar login.js.
+     A credencial fica só na memória desta página: recarregar ou Sair pede usuário e senha de novo.
+   - Com a credencial, o editor lê conteudo/<página>.json pela API do GitHub. Ao salvar, grava o JSON e as imagens
+     novas num único commit; o workflow do repositório (.github/workflows/publicar.yml) gera e publica o site em 1–2 min.
    - Cada acesso vê só a sua parte (o admin geral vê também os grupos). Como o token é o mesmo, essa separação é da
      interface. A restrição de verdade virá com o servidor do LAMCE, que vai conferir o login e gravar os arquivos:
-     nesse dia, só o objeto Repositorio (abaixo) precisa mudar.
+     nesse dia, mudam só login.js e o objeto Repositorio (abaixo).
 */
 "use strict";
 
 // ---------------- configuração ----------------
 const CFG = window.EDITOR_CONFIG || {};
+const LOGIN = window.IA_LAMCE_EDITOR_LOGIN || null;   // login.js: quem entra (arquivo à parte, que pode ser trocado)
 const [DONO, REPO] = String(CFG.repositorio || "").split("/");
 const RAMO = CFG.ramo || "main";
 const PARAMS = new URLSearchParams(location.search);
@@ -67,9 +68,10 @@ const deISO = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ""); retu
 const hoje = () => { const d = new Date(); return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`; };
 
 // ---------------- estado ----------------
-let token = null;            // só na memória
-let acessos = null;          // acessos.json
+let token = null;            // credencial devolvida pelo login (login.js): só na memória
+let papeis = {};             // acessos que existem, segundo o login: papel -> nome
 let papel = null;            // acesso que entrou: "geral" ou o id de um grupo
+let nomeAcesso = "";         // nome do acesso que entrou (ex.: Admin geral)
 let alvo = null;             // página em edição: "geral" ou o id de um grupo (o admin geral pode trocar)
 let geral = null;            // conteudo/geral.json (nomes dos grupos)
 let dados = null;            // conteúdo em edição
@@ -168,24 +170,6 @@ function mensagemErro(e) {
   if (e.status === 404) return "Repositório ou arquivo não encontrado (confira admin/config.js e as permissões do token).";
   if (e.status === 0) return "Sem conexão com o GitHub. Confira a internet e tente de novo.";
   return `Erro: ${e.message}`;
-}
-
-// usuário -> hash que identifica o acesso em acessos.json (o nome do usuário não fica escrito lá)
-async function hashUsuario(usuario) {
-  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`ia-lamce:${usuario}`));
-  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-// usuário e senha -> token (AES-GCM com chave PBKDF2-SHA256 de "usuário:senha"; o papel entra como dado autenticado)
-async function abrirToken(registro, usuario, senha, p) {
-  const te = new TextEncoder();
-  const base = await crypto.subtle.importKey("raw", te.encode(`${usuario}:${senha}`), "PBKDF2", false, ["deriveKey"]);
-  const chave = await crypto.subtle.deriveKey(
-    { name: "PBKDF2", hash: "SHA-256", salt: b64ParaBytes(registro.sal), iterations: registro.iteracoes },
-    base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
-  const claro = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv: b64ParaBytes(registro.iv), additionalData: te.encode(`ia-lamce:${p}`) },
-    chave, b64ParaBytes(registro.dados));
-  return texto(new Uint8Array(claro));
 }
 
 // ---------------- conteúdo: formato, ids e imagens ----------------
@@ -793,7 +777,7 @@ async function salvar() {
       if (g.id) arquivos.push({ caminho: `conteudo/${g.id}.json`, texto: JSON.stringify(esqueletoGrupo(), null, 2) + "\n", novo: true });
     }
   }
-  const nomePapel = (acessos.papeis[papel] && acessos.papeis[papel].nome) || papel;
+  const nomePapel = nomeAcesso || papel;
   const mensagem = `Editor (${nomePapel}): ${nomeAlvo(alvo)}`;
   const antes = await lerPublicado();
   try {
@@ -861,27 +845,28 @@ async function abrirAlvo(a, { forcar = false } = {}) {
 
 async function entrar(e) {
   e.preventDefault();
-  const usuario = $("#login-usuario").value.trim().toLowerCase();
+  const usuario = $("#login-usuario").value.trim();
   const campoSenha = $("#login-senha");
   const senha = campoSenha.value.trim();
   if (!usuario || !senha) return;
   $("#login-entrar").disabled = true;
   msgLogin("Conferindo usuário e senha…");
-  // o acesso (admin geral ou grupo) é o do usuário; nada vem pré-escolhido
-  const h = await hashUsuario(usuario);
-  const p = Object.keys(acessos.papeis).find((id) => acessos.papeis[id].usuario === h);
+  // quem confere é o login (login.js): ele diz o acesso (admin geral ou grupo) e devolve a credencial
+  let sessao = null;
   try {
-    if (!p) throw new Error("usuário desconhecido");
-    token = await abrirToken(acessos.papeis[p], usuario, senha, p);
+    sessao = await LOGIN.entrar(usuario, senha);
+    if (!sessao || !sessao.papel) throw new Error("Usuário ou senha incorretos.");
   } catch (err) {
     token = null;
-    msgLogin("Usuário ou senha incorretos.", true);
+    msgLogin((err && err.message) || "Usuário ou senha incorretos.", true);
     $("#login-entrar").disabled = false;
     campoSenha.select();
     return;
   }
   campoSenha.value = "";
-  papel = p;
+  papel = String(sessao.papel);
+  nomeAcesso = sessao.nome || papeis[papel] || papel;
+  token = sessao.credencial ?? null;
   msgLogin("Carregando o conteúdo…");
   try {
     lido = await Repositorio.estado();
@@ -903,7 +888,7 @@ async function entrar(e) {
   $("#tela-editor").hidden = false;
   $("#barra").hidden = false;
   $("#conta").hidden = false;
-  $("#conta-nome").textContent = (acessos.papeis[papel] && acessos.papeis[papel].nome) || papel;
+  $("#conta-nome").textContent = nomeAcesso;
   await abrirAlvo(papel, { forcar: true });
 }
 
@@ -937,18 +922,22 @@ async function iniciar() {
     $("#login-entrar").disabled = true;
     return;
   }
+  // login (login.js, à parte): se faltar ou der erro, o editor avisa e não entra
+  if (!LOGIN || typeof LOGIN.iniciar !== "function" || typeof LOGIN.entrar !== "function") {
+    msgLogin("O login do editor não carregou (admin/login.js). Recarregue a página ou avise quem administra o site.", true);
+    $("#login-entrar").disabled = true;
+    return;
+  }
   try {
-    const r = await fetch(`acessos.json?t=${Date.now()}`, { cache: "no-store" });
-    if (!r.ok) throw new Error(String(r.status));
-    acessos = await r.json();
-    if (!acessos.papeis || !Object.keys(acessos.papeis).length) throw new Error("vazio");
+    papeis = (await LOGIN.iniciar()) || {};
   } catch (e) {
-    msgLogin("O editor ainda não foi configurado: falta o arquivo admin/acessos.json (ver o README do repositório).", true);
+    msgLogin((e && e.message) || "O login do editor não está disponível agora.", true);
     $("#login-entrar").disabled = true;
     return;
   }
   const pedido = PARAMS.get("papel");   // só para avisar quando o grupo ainda não tem usuário
-  if (pedido && pedido !== "geral" && !acessos.papeis[pedido]) msgLogin("Este grupo ainda não tem usuário e senha. Entre com o Admin geral.", true);
+  if (pedido && pedido !== "geral" && Object.keys(papeis).length && !papeis[pedido])
+    msgLogin("Este grupo ainda não tem usuário e senha. Entre com o Admin geral.", true);
   $("#login-usuario").focus();
 }
 
