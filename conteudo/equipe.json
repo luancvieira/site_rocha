@@ -1,0 +1,85 @@
+{
+  "coordenador": {
+    "id": "alexandre",
+    "nome": "Alexandre G. Evsukoff",
+    "papel": "Coordenador",
+    "foto": "alexandre.jpg",
+    "bio": "Graduou-se em Engenharia Mecânica pela UFRJ em 1990, obteve o mestrado em Engenharia Mecânica pela Coppe/UFRJ em 1992 e o doutorado em Automação e Controle pelo Institut National Polytechnique de Grenoble, França, em 1998. Desde 2002, é professor do Programa de Engenharia Civil da Coppe/UFRJ, com pesquisa voltada ao desenvolvimento de técnicas de inteligência computacional para a modelagem de sistemas complexos em aplicações de ciência de dados. Nos últimos anos, tem participado ativamente de projetos de P&D em colaboração com a indústria nos setores de petróleo, energia, meio ambiente e mobilidade urbana. Atualmente, coordena o Programa de Formação de Recursos Humanos (PRH-ANP) em Tecnologias Digitais no Setor de Petróleo e Gás Natural.",
+    "lattes": "http://lattes.cnpq.br/6443456845137235",
+    "linkedin": "https://br.linkedin.com/in/evsukoff"
+  },
+  "equipe": [
+    {
+      "id": "julio",
+      "nome": "Júlio de Castro Vargas Fernandes",
+      "foto": "julio.jpg",
+      "bio": "Doutor em Engenharia Elétrica pelo Programa de Engenharia Elétrica (PEE) do Instituto Alberto Luiz Coimbra de Pós-Graduação e Pesquisa de Engenharia (COPPE), Universidade Federal do Rio de Janeiro (UFRJ). Atualmente, é pesquisador do Laboratório Nacional de Computação Científica (LNCC). Pesquisa aprendizado de máquina aplicado em diversas áreas, como petróleo e gás, defesa e processamento digital de sinais. Seus interesses de pesquisa incluem redes neurais, aprendizado profundo, aprendizado por comitês (ensemble learning), processamento de sinais e inteligência computacional.",
+      "lattes": "http://lattes.cnpq.br/8296972969140053",
+      "linkedin": ""
+    },
+    {
+      "id": "aurea",
+      "nome": "Aurea Pereira Martins Neta",
+      "foto": "aurea.jpg",
+      "bio": "Pesquisadora do Centro de Excelência em Rocha Digital (CERD) da COPPE/UFRJ. É bacharel e licenciada em Química pela Universidade do Grande Rio (2012) e mestre em Engenharia Civil pelo Instituto Alberto Luiz Coimbra de Pós-Graduação e Pesquisa de Engenharia, COPPE/UFRJ (2025). Também atuou como pesquisadora residente no Centro de Pesquisa, Desenvolvimento e Inovação da Petrobras (Cenpes/Petrobras). Sua experiência de pesquisa inclui tomografia computadorizada e microtomografia de raios X aplicadas a rochas, caracterização de rochas com tecnologias de Rocha Digital e análise digital de propriedades petrofísicas.",
+      "lattes": "http://lattes.cnpq.br/8630222133041045",
+      "linkedin": ""
+    },
+    {
+      "id": "alyne",
+      "nome": "Alyne Duarte Vidal",
+      "foto": "alyne.jpg",
+      "bio": "Mestre em Geociências pela UERJ e bacharel em Engenharia de Petróleo pela UFCG. Na formação acadêmica, trabalhou no Laboratório de Petrofísica da UFCG, onde realizou caracterização de plugues, ensaios elastodinâmicos e análises em permoporosímetro. Também desenvolveu pesquisa em petrofísica computacional com microtomografia de raios X para simular propriedades como porosidade, permeabilidade, tamanho de grão e distribuição de poros. Desde 2019, atua como Petrofísica Sênior na PETREC, especializada em análise de perfis de poço e previsão de propriedades a partir de imagens. Desde 2021, colabora no projeto Petrobras–UFRJ de criação do Centro de Referência em Rocha Digital. Sua experiência concentra-se em física de rochas digitais e petrofísica de poço aplicadas à avaliação de reservatórios.",
+      "lattes": "http://lattes.cnpq.br/7877300020336756",
+      "linkedin": ""
+    },
+    {
+      "id": "carlos",
+      "nome": "Carlos Eduardo Menezes dos Anjos",
+      "foto": "carlos.jpg",
+      "bio": "Bacharel em Engenharia de Computação pela Universidade Federal do Rio de Janeiro (UFRJ), com mestrado e doutorado em Engenharia pela COPPE/UFRJ. Atualmente, é pesquisador do LAMCE/UFRJ, onde aplica técnicas de aprendizado de máquina e aprendizado profundo a desafios do setor de petróleo e gás, em particular nas áreas de petrofísica e geofísica.",
+      "lattes": "http://lattes.cnpq.br/4024941215905378",
+      "linkedin": ""
+    },
+    {
+      "id": "luan",
+      "nome": "Luan Vieira",
+      "foto": "luan.jpg",
+      "bio": "Bacharel em Estatística e em Ciências Atuariais pela Universidade Federal do Rio de Janeiro (UFRJ) e mestre em Engenharia de Computação pela mesma universidade. Atualmente, cursa o doutorado na UFRJ. Sua formação acadêmica é voltada à modelagem estatística e à análise de dados, com experiência em aprendizado de máquina aplicado a geociências e a aplicações atmosféricas.",
+      "lattes": "http://lattes.cnpq.br/3835594251742837",
+      "linkedin": "https://www.linkedin.com/in/luancvieira/"
+    },
+    {
+      "id": "rodrigo_luna",
+      "nome": "Rodrigo de Sapienza Luna",
+      "foto": "rodrigo_luna.jpg",
+      "bio": "Bacharel em Ciência da Computação pela Universidade Federal do Rio de Janeiro (UFRJ), em 2020. Em seguida, obteve o mestrado em Engenharia e Ciência da Computação pela mesma instituição, em 2023, e atualmente cursa o doutorado em Engenharia de Sistemas e Computação na mesma universidade. Seus interesses de pesquisa incluem redes neurais de grafos, aprendizado de máquina e ciência de redes.",
+      "lattes": "http://lattes.cnpq.br/8477780647466882",
+      "linkedin": ""
+    },
+    {
+      "id": "lizianne",
+      "nome": "Lizianne Carvalho Medeiros",
+      "foto": "lizianne.jpg",
+      "bio": "Engenheira de Petróleo, mestre em Engenharia Civil pela COPPE/UFRJ. É pesquisadora nas áreas de petrofísica digital, processamento e análise de imagens, tomografia computadorizada e microtomografia de raios X, modelagem computacional e simulações numéricas aplicadas à caracterização de materiais e reservatórios. Ao longo da carreira acadêmica e profissional, contribuiu para o desenvolvimento de metodologias e soluções tecnológicas voltadas à integração de dados experimentais, técnicas de imageamento e modelos computacionais, com experiência em projetos de pesquisa, desenvolvimento e inovação.",
+      "lattes": "http://lattes.cnpq.br/2475984352701171",
+      "linkedin": ""
+    },
+    {
+      "id": "bruno",
+      "nome": "Bruno de Oliveira Jucá",
+      "foto": "bruno.png",
+      "bio": "Mestrando em Modelagem Computacional pelo Laboratório Nacional de Computação Científica (LNCC) e pesquisador no Laboratório de Métodos Computacionais em Engenharia (LAMCE) da COPPE/UFRJ. Atualmente, sua pesquisa concentra-se nas áreas de Aprendizado de Máquina Científico (SciML) e Rocha Digital, atuando principalmente no desenvolvimento e na aplicação de Operadores Neurais para a previsão de características petrofísicas, especificamente curvas de permeabilidade relativa (krel) a partir de imagens de CT de estruturas rochosas. Possui graduação em Ciência da Computação (2024) e em Ciências Exatas (2022) pela Universidade Federal de Juiz de Fora (UFJF). Anteriormente, atuou como Engenheiro de Software na Fundação CAEd, onde trabalhou com o desenvolvimento de plataformas educacionais e com pesquisa em processamento de linguagem natural e reconhecimento de fala.",
+      "lattes": "http://lattes.cnpq.br/6615422675139225",
+      "linkedin": ""
+    },
+    {
+      "id": "ricardo",
+      "nome": "Ricardo de Souza Alencar",
+      "foto": "ricardo.png",
+      "bio": "Atualmente é pesquisador na COPPE/UFRJ. Possui doutorado em Ciências na área de Sistemas Computacionais pela COPPE/UFRJ (2023), mestrado em Sistemas Computacionais Orientados à Indústria do Petróleo pela COPPE/UFRJ (2009), graduação em Ciência da Computação pelo Centro Universitário Augusto Motta (2006) e graduação em Matemática pelo Centro Universitário Augusto Motta (2002). É Servidor Público Federal lotado no Laboratório de Métodos Computacionais em Engenharia (LAMCE). Possui experiência na área de Ciência da Computação com ênfase em Banco de Dados, Mobilidade Urbana e Ciência de Dados.",
+      "lattes": "http://lattes.cnpq.br/3676151036764485",
+      "linkedin": ""
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "linhas": [
+    {
+      "id": "rocha_digital",
+      "nome": "Rocha Digital",
+      "resumo": "Análise de imagens digitais e inteligência artificial para prever propriedades de rochas e caracterizar reservatórios, com foco nos carbonatos do pré-sal brasileiro.",
+      "imagem": "rocha_digital.jpg",
+      "alt": "Corte de microtomografia de raios X de uma rocha carbonática, com os poros em preto",
+      "credito": "Microtomografia de raios X de um carbonato do pré-sal (corte vertical de um plugue, voxel de 30 µm).",
+      "descricao": [
+        "Somos uma equipe de pesquisa em rocha digital da COPPE/UFRJ, ligada ao Núcleo de Rocha Digital do LAMCE e coordenada pelo Prof. Alexandre G. Evsukoff. Desenvolvemos técnicas de análise de imagens digitais e de inteligência artificial para prever propriedades de rochas e caracterizar reservatórios de forma rápida e com baixo custo. O foco são os carbonatos do pré-sal brasileiro, rochas muito heterogêneas e, por isso, difíceis de caracterizar. As pesquisas são desenvolvidas em **parceria com a Petrobras** (CENPES)."
+      ],
+      "areas": [
+        {
+          "titulo": "Imagens de micro-CT e CT",
+          "texto": "Aquisição multiescala e processamento de imagens de microtomografia de raios X (micro-CT) e de tomografia de testemunhos: registro entre resoluções, remoção de ruído e super-resolução."
+        },
+        {
+          "titulo": "Inteligência artificial",
+          "texto": "Aprendizado profundo aplicado a imagens de rochas: classificação de litologia, segmentação, estimativa de propriedades e aprendizado auto-supervisionado."
+        },
+        {
+          "titulo": "Petrofísica digital",
+          "texto": "Análise qualitativa e quantitativa do espaço poroso e predição de porosidade e permeabilidade, por simulação de escoamento e por modelos de aprendizado de máquina."
+        },
+        {
+          "titulo": "Caracterização de reservatórios",
+          "texto": "Heterogeneidade e laminação a partir de imagens, perfis de porosidade em escala de testemunho e integração com medidas de laboratório."
+        },
+        {
+          "titulo": "Dados abertos",
+          "texto": "Bases públicas de imagens de micro-CT multirresolução de carbonatos do pré-sal, com segmentações e propriedades medidas em laboratório."
+        }
+      ]
+    },
+    {
+      "id": "geofisica",
+      "nome": "Geofísica",
+      "resumo": "Inteligência artificial aplicada a dados geofísicos.",
+      "imagem": "geofisica.jpg",
+      "alt": "Seção sísmica sintética, com camadas, um domo de sal e falhas",
+      "credito": "Ilustração: seção sísmica sintética.",
+      "descricao": [],
+      "areas": []
+    },
+    {
+      "id": "modelagem_ambiental",
+      "nome": "Modelagem ambiental",
+      "resumo": "Inteligência artificial aplicada a dados ambientais.",
+      "imagem": "modelagem_ambiental.jpg",
+      "alt": "Campo sintético de correntes junto a uma costa, com a velocidade em cores e as linhas de corrente",
+      "credito": "Ilustração: campo de correntes sintético.",
+      "descricao": [],
+      "areas": []
+    }
+  ]
+}

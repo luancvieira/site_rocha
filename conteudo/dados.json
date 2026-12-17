@@ -1,0 +1,141 @@
+{
+  "conjuntos": [
+    {
+      "id": "atlantico_sul_meteorologia",
+      "ano": 2025,
+      "titulo": "A multiresolution weather dataset for the Southwestern South Atlantic (2017-2018)",
+      "autores": [
+        {
+          "nome": "Luan Vieira",
+          "membro": "luan"
+        },
+        {
+          "nome": "Lívia Sancho"
+        },
+        {
+          "nome": "Mauricio Soares Silva"
+        },
+        {
+          "nome": "Elisa Passos"
+        },
+        {
+          "nome": "Larissa F. R. Jacinto"
+        },
+        {
+          "nome": "Receba Lyra"
+        },
+        {
+          "nome": "Nilton Moraes"
+        },
+        {
+          "nome": "Carina S. Bock"
+        },
+        {
+          "nome": "Douglas M. Nehme"
+        },
+        {
+          "nome": "Raquel Toste"
+        },
+        {
+          "nome": "Jacques Honigbaum"
+        },
+        {
+          "nome": "Rodrigo S. Luna",
+          "membro": "rodrigo_luna"
+        },
+        {
+          "nome": "Carlos H. Beisl"
+        },
+        {
+          "nome": "Patricia M. Silva"
+        },
+        {
+          "nome": "Adriano O. Vasconcelos"
+        },
+        {
+          "nome": "Rian C. Ferreira"
+        },
+        {
+          "nome": "Cédric Eneau"
+        },
+        {
+          "nome": "Fernando A. Rochinha"
+        },
+        {
+          "nome": "Luiz P. F. Assad"
+        },
+        {
+          "nome": "Alvaro L. G. A. Coutinho"
+        },
+        {
+          "nome": "Laura Bahiense"
+        },
+        {
+          "nome": "Luiz Landau"
+        },
+        {
+          "nome": "Alexandre Evsukoff",
+          "membro": "alexandre"
+        }
+      ],
+      "repositorio": "Harvard Dataverse",
+      "licenca": "CC BY 4.0",
+      "doi": "10.7910/DVN/OUEZ0H",
+      "url": "https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/OUEZ0H",
+      "descricao": [
+        "The Southwestern South Atlantic (SWSA) is a critical region for understanding climate dynamics and assessing renewable energy potential, yet high-resolution meteorological data remain limited. Here we present a multi-resolution weather dataset spanning February 2017 to November 2018, combining atmospheric simulations from the Weather Research and Forecasting (WRF) model with wind field retrievals from Sentinel-1A/B Synthetic Aperture Radar (SAR) processed using the CMOD5 geophysical model. WRF outputs were generated at 30-minute intervals for three nested domains (9-km, 3-km, and 1-km resolution) through 325 short-term simulations, covering the period from 06:30 UTC on 6 February 2017 to 06:00 UTC on 18 November 2018 (thus, the first and last days contain 35 and 13 time steps, respectively, rather than the default 48 per day). The dataset covers the southern Brazilian coast and adjacent offshore region, spanning approximately 41°S–11°S and 64°W–30°W in the outer domain. SAR/CMOD5 wind fields are provided at 500 m and 1 km resolution across 104 acquisition dates. In situ wind measurements from the Itajaí buoy can be used to validate both data sources."
+      ],
+      "idioma": "en"
+    },
+    {
+      "id": "pre_sal_microct",
+      "ano": 2024,
+      "titulo": "16 Brazilian pre-salt carbonates: multi-resolution micro-CT images",
+      "autores": [
+        {
+          "nome": "Alyne Vidal",
+          "membro": "alyne"
+        },
+        {
+          "nome": "Carlos Eduardo Menezes dos Anjos",
+          "membro": "carlos"
+        },
+        {
+          "nome": "Lizianne Medeiros",
+          "membro": "lizianne"
+        },
+        {
+          "nome": "Rodrigo Surmas"
+        },
+        {
+          "nome": "Aurea Neta",
+          "membro": "aurea"
+        },
+        {
+          "nome": "Alexandre Evsukoff",
+          "membro": "alexandre"
+        },
+        {
+          "nome": "Julio Vargas",
+          "membro": "julio"
+        }
+      ],
+      "repositorio": "Digital Porous Media Portal",
+      "licenca": "ODC-BY 1.0",
+      "doi": "10.17612/xr50-s717",
+      "url": "https://digitalporousmedia.org/published-datasets/drp.project.published.DRP-503",
+      "artigo": "scidata_2024",
+      "figura": "producoes/scidata_2024.jpg",
+      "credito": "Fig. 5 de Vidal et al. (2024), Scientific Data, licença CC BY-NC-ND 4.0.",
+      "descricao": [
+        "The database consists of a total of 16 samples of carbonate rocks from the Brazilian Pre-Salt. The samples come in two distinct sizes: those with a 2.54 centimeters in diameter correspond to sidewall samples, while those with a 3.81 centimeters in diameter are represented by plugs. In this database, each sample has two different resolutions: high and low. For the sidewall samples, the high resolution is 6 micrometers (µm) and the low resolution is 48 µm. For the plug samples, the high resolution is 8 µm, while the low resolution is 64 µm.",
+        "The database comprises grayscale images that have been processed, filtered to reduce artifacts, registered, and cropped. Additionally, it includes segmented files obtained through the Otsu and Watershed methods, enabling a detailed and accurate analysis of sample characteristics. Thus, the dataset consists of a total of 32 grayscale image files. With the inclusion of segmented images, the dataset expands to a total of 64 files, where each original image has a corresponding segmented version into pore and matrix, totaling 32 additional files.",
+        "All the rocks  were acquired using the Ge X-ray emission microtomography equipment, model VTomex M. These microtomography scans were acquired at low resolution (48 and 64 µm) with the following the parameters: energy (150 kV), current (250 µA), average (3), skip (1) and filter (0,15 mmCu). And high resolution  (6 and 8 µm)  with the following the parameters: energy (140 kV), current (140 µA), average (6), skip (1) and filter (0,15 mmCu).",
+        "This dataset offers a wide range of petrophysical, geological, and artificial intelligence applications. Among the petrophysical applications, highlights include porosity and permeability analysis, characterization of rock connectivity and heterogeneity, and simulations of more advanced properties on high-resolution images, such as acoustics, wettability, and relative permeability.",
+        "For geology, high-resolution images are particularly useful for investigating the diagenetic processes that impact the rock over time, such as cementation and mineral dissolution. The images allow for a three-dimensional visualization of the texture and internal structure of rocks, facilitating the analysis of mineral distribution, fractures, and heterogeneities. On the other hand, low-resolution images serve the purpose of providing information about the overall distribution of these minerals and components over a broader area.",
+        "Artificial intelligence further enhances the utility of the dataset through various applications. Image classification algorithms can automatically categorize rock samples based on their resolution and segmentation into pore and matrix files, streamlining dataset organization and analysis."
+      ],
+      "idioma": "en"
+    }
+  ]
+}

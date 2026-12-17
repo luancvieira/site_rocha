@@ -1,0 +1,716 @@
+{
+  "artigos": [
+    {
+      "id": "tipm_2025",
+      "ano": 2025,
+      "titulo": "Entropy-Based Measure of Rock Sample Heterogeneity Derived from Micro-CT Images",
+      "autores": [
+        {
+          "nome": "Luan Coelho Vieira da Silva",
+          "membro": "luan"
+        },
+        {
+          "nome": "Júlio de Castro Vargas Fernandes",
+          "membro": "julio"
+        },
+        {
+          "nome": "Felipe Bevilaqua Foldes Guimarães",
+          "membro": ""
+        },
+        {
+          "nome": "Pedro Henrique Braga Lisboa",
+          "membro": ""
+        },
+        {
+          "nome": "Carlos Eduardo Menezes dos Anjos",
+          "membro": "carlos"
+        },
+        {
+          "nome": "Thais Fernandes de Matos",
+          "membro": ""
+        },
+        {
+          "nome": "Marcelo Ramalho Albuquerque",
+          "membro": ""
+        },
+        {
+          "nome": "Rodrigo Surmas",
+          "membro": ""
+        },
+        {
+          "nome": "Alexandre Gonçalves Evsukoff",
+          "membro": "alexandre"
+        }
+      ],
+      "veiculo": "Transport in Porous Media, v. 152, art. 44",
+      "doi": "10.1007/s11242-025-02183-3",
+      "links": [
+        {
+          "rotulo": "Código (GitHub)",
+          "url": "https://github.com/luancvieira/Textural-Heterogeneity-Measure"
+        }
+      ],
+      "figura": "tipm_2025_fig5.jpg",
+      "credito": "Fig. 5 de Silva et al. (2025), Transport in Porous Media.",
+      "abstract": "This study presents an automated method for objectively measuring rock heterogeneity via raw X-ray micro-computed tomography (micro-CT) images, thereby addressing the limitations of traditional methods, which are time-consuming, costly, and subjective. Unlike approaches that rely on image segmentation, the proposed method processes micro-CT images directly, identifying textural heterogeneity. The image is partitioned into subvolumes, where attributes are calculated for each one, with entropy serving as a measure of uncertainty. This method adapts to varying sample characteristics and enables meaningful comparisons across distinct sets of samples. It was applied to a dataset consisting of 4,935 images of cylindrical plug samples derived from Brazilian reservoirs. The results showed that the selected attributes play a key role in producing desirable outcomes, such as strong correlations with structural heterogeneity. To assess the effectiveness of our method, we used evaluations provided by four experts who classified 175 samples as either heterogeneous or homogeneous, where each expert assessed a different number of samples. One of the presented attributes demonstrated a statistically significant difference between the homogeneous and heterogeneous samples labelled by all the experts, whereas the other two attributes yielded nonsignificant differences for three out of the four experts. The method was shown to better align with the expert choices than traditional textural attributes known for extracting heterogeneous properties from images. This textural heterogeneity measure provides an additional parameter that can assist in rock characterization, and the automated approach ensures easy reproduction and high cost-effectiveness.",
+      "idioma": "en"
+    },
+    {
+      "id": "scidata_2024",
+      "ano": 2024,
+      "titulo": "Multi-resolution X-ray micro-computed tomography images of carbonate rocks from Brazilian pre-salt",
+      "autores": [
+        {
+          "nome": "Alyne Duarte Vidal",
+          "membro": "alyne"
+        },
+        {
+          "nome": "Aurea Pereira Martins Neta",
+          "membro": "aurea"
+        },
+        {
+          "nome": "Júlio de Castro Vargas Fernandes",
+          "membro": "julio"
+        },
+        {
+          "nome": "Lizianne Carvalho Medeiros",
+          "membro": "lizianne"
+        },
+        {
+          "nome": "Carlos Eduardo Menezes dos Anjos",
+          "membro": "carlos"
+        },
+        {
+          "nome": "Rodrigo Surmas",
+          "membro": ""
+        },
+        {
+          "nome": "Alexandre Gonçalves Evsukoff",
+          "membro": "alexandre"
+        }
+      ],
+      "veiculo": "Scientific Data, v. 11, art. 1361",
+      "doi": "10.1038/s41597-024-04198-9",
+      "links": [
+        {
+          "rotulo": "Dados (Digital Porous Media Portal)",
+          "url": "https://digitalporousmedia.org/published-datasets/drp.project.published.DRP-503"
+        }
+      ],
+      "figura": "scidata_2024.jpg",
+      "credito": "Fig. 5 de Vidal et al. (2024), Scientific Data, licença CC BY-NC-ND 4.0.",
+      "abstract": "The recent surge in artificial intelligence (AI) advancements has been driven by the availability of open datasets for model development and evaluation. However, in the field of earth sciences, particularly in digital rock physics applications, open data remains scarce. To bridge this gap, we introduce a dataset comprising 16 rock samples from the Brazilian pre-salt region, available in both low resolution (48 μm - 64 μm) and high resolution (6 μm - 8 μm). The dataset also includes their respective segmented images into pore and matrix. Furthermore, porosity and permeability values obtained from laboratory measurements are provided for all samples. This dataset serves as a valuable resource for developing and benchmarking AI-based superresolution/segmentation models. Additionally, it can be utilized to develop models for predicting porosity and permeability directly from μ-CT images.",
+      "idioma": "en"
+    },
+    {
+      "id": "scirep_2024",
+      "ano": 2024,
+      "titulo": "Absolute permeability estimation from microtomography rock images through deep learning super-resolution and adversarial fine tuning",
+      "autores": [
+        {
+          "nome": "Júlio de Castro Vargas Fernandes",
+          "membro": "julio"
+        },
+        {
+          "nome": "Alyne Duarte Vidal",
+          "membro": "alyne"
+        },
+        {
+          "nome": "Lizianne Carvalho Medeiros",
+          "membro": "lizianne"
+        },
+        {
+          "nome": "Carlos Eduardo Menezes dos Anjos",
+          "membro": "carlos"
+        },
+        {
+          "nome": "Rodrigo Surmas",
+          "membro": ""
+        },
+        {
+          "nome": "Alexandre Gonçalves Evsukoff",
+          "membro": "alexandre"
+        }
+      ],
+      "veiculo": "Scientific Reports, v. 14, art. 16704",
+      "doi": "10.1038/s41598-024-67367-1",
+      "links": [],
+      "figura": "scirep_2024.png",
+      "credito": "Fig. 1 de Fernandes et al. (2024), Scientific Reports, licença CC BY 4.0.",
+      "abstract": "The carbon capture and storage (CCS) process has become one of the main technologies used for mitigating greenhouse gas emissions. The success of CCS projects relies on accurate subsurface reservoir petrophysical characterization, enabling efficient storage and captured CO₂ containment. In digital rock physics, X-ray microtomography (μ-CT) is applied to characterize reservoir rocks, allowing a more assertive analysis of physical properties such as porosity and permeability, enabling better simulations of porous media flow. Estimating petrophysical properties through numeric simulations usually requires high-resolution images, which are expensive and time-inefficient to obtain with μ-CT. To address this, we propose using two deep learning models: a super-resolution model to enhance the quality of low-resolution images and a surrogate model that acts as a substitute for numerical simulations to estimate the petrophysical property of interest. A correction process inspired by generative adversarial network (GAN) adversarial training is applied. In this approach, the super-resolution model acts as a generator, creating high-resolution images, and the surrogate network acts as a discriminator. By adjusting the generator, images that correct the errors in the surrogate’s estimations are produced. The proposed method was applied to the DeePore dataset. The results shows the proposed approach improved permeability estimation overall.",
+      "idioma": "en"
+    },
+    {
+      "id": "gem_2024",
+      "ano": 2024,
+      "titulo": "Fast high-frequency porosity characterization from computer tomography images and deep learning",
+      "autores": [
+        {
+          "nome": "Manuel R. V. Avila",
+          "membro": ""
+        },
+        {
+          "nome": "Julio de C. V. Fernandes",
+          "membro": "julio"
+        },
+        {
+          "nome": "Carlos E. M. dos Anjos",
+          "membro": "carlos"
+        },
+        {
+          "nome": "Adna G. P. Vasconcelos",
+          "membro": ""
+        },
+        {
+          "nome": "Igor R. Cartucho",
+          "membro": ""
+        },
+        {
+          "nome": "Felipe B. F. Guimarães",
+          "membro": ""
+        },
+        {
+          "nome": "Rodrigo Surmas",
+          "membro": ""
+        },
+        {
+          "nome": "Alexandre G. Evsukoff",
+          "membro": "alexandre"
+        }
+      ],
+      "veiculo": "GEM – International Journal on Geomathematics, v. 15, art. 9",
+      "doi": "10.1007/s13137-024-00249-w",
+      "links": [],
+      "figura": "gem_2024.jpg",
+      "credito": "Fig. 1 de Avila et al. (2024), GEM – International Journal on Geomathematics.",
+      "abstract": "This work presents a methodology for combining deep learning with whole-core computed tomography (CT) imaging and laboratory data for fast and high-frequency estimation of porosity logs. The proposed method trains a convolutional neural network (CNN) model to predict laboratory-scale porosities by using core-scale CT images as input. Despite the different scales, the model works well to predict the porosities measured at laboratory scales using the textures present in core-scale CT images. The main contribution of this work is the data-driven methodology for fast and high-frequency characterization of porosity at the core scale. The proposed methodology can provide a much more efficient porosity characterization than the traditional workflow based on the qualitative and subjective evaluation of experts. The method was evaluated in a well-based cross-validation process in 26 wells from 3 different Brazilian pre-salt fields, using two distinct CNN architectures of varying complexity. The results show that the models can make good predictions for new wells with acceptable margins of error. The proposed method can be easily integrated into digital rock workflows as it is based on data available for traditional petrophysical analyses and deep learning models available in open source.",
+      "idioma": "en"
+    },
+    {
+      "id": "geoen_2023",
+      "ano": 2023,
+      "titulo": "Permeability estimation on raw micro-CT of carbonate rock samples using deep learning",
+      "autores": [
+        {
+          "nome": "Carlos Eduardo Menezes dos Anjos",
+          "membro": "carlos"
+        },
+        {
+          "nome": "Thais Fernandes de Matos",
+          "membro": ""
+        },
+        {
+          "nome": "Manuel Ramon Vargas Avila",
+          "membro": ""
+        },
+        {
+          "nome": "Julio de Castro Vargas Fernandes",
+          "membro": "julio"
+        },
+        {
+          "nome": "Rodrigo Surmas",
+          "membro": ""
+        },
+        {
+          "nome": "Alexandre Gonçalves Evsukoff",
+          "membro": "alexandre"
+        }
+      ],
+      "veiculo": "Geoenergy Science and Engineering, v. 222, art. 211335",
+      "doi": "10.1016/j.geoen.2022.211335",
+      "links": [],
+      "figura": "geoen_2023.png",
+      "credito": "Fig. 9 de dos Anjos et al. (2023), Geoenergy Science and Engineering.",
+      "abstract": "Petrophysical characterization of carbonate reservoirs remains a challenge. The widespread use of X-ray computed microtomography (micro-CT) images in the classical reservoir characterization workflow allows the use of recent artificial intelligence algorithms to improve the process. This work presents an end-to-end workflow for permeability prediction using deep learning models and micro-CT images. A dataset of 37,600 slices from 376 plug samples from Brazilian presalt carbonate rock, along with the laboratory determined absolute permeability of each sample, were used for model training. Three models were tested: two convolutional neural network models (CNN and CNNSPP) and an ImageNet pretrained model (Densenet161). The models were trained using MSE or the Huber loss and with/without data augmentation. All experiments were performed using 10-fold cross-validation, and the models performance were evaluated by the average prediction of all slices for each sample. In this study, the Densenet161 model achieved the best results. The comparison with other models shows that pretrained models have less influence of data augmentation and almost no difference with respect to the loss function. This shows the effect of transfer learning, even if micro-CT images are very different from ImageNet. The results show that the proposed workflow can automate and speed up the characterization of Brazilian presalt carbonate samples by processing micro-CT slices thereby allowing accurate estimations of absolute permeability within a few seconds.",
+      "idioma": "en"
+    },
+    {
+      "id": "compgeo_2021",
+      "ano": 2021,
+      "titulo": "Deep learning for lithological classification of carbonate rock micro-CT images",
+      "autores": [
+        {
+          "nome": "Carlos E. M. dos Anjos",
+          "membro": "carlos"
+        },
+        {
+          "nome": "Manuel R. V. Avila",
+          "membro": ""
+        },
+        {
+          "nome": "Adna G. P. Vasconcelos",
+          "membro": ""
+        },
+        {
+          "nome": "Aurea M. Pereira Neta",
+          "membro": "aurea"
+        },
+        {
+          "nome": "Lizianne C. Medeiros",
+          "membro": "lizianne"
+        },
+        {
+          "nome": "Alexandre G. Evsukoff",
+          "membro": "alexandre"
+        },
+        {
+          "nome": "Rodrigo Surmas",
+          "membro": ""
+        },
+        {
+          "nome": "Luiz Landau",
+          "membro": ""
+        }
+      ],
+      "veiculo": "Computational Geosciences, v. 25, p. 971–983",
+      "doi": "10.1007/s10596-021-10033-6",
+      "links": [],
+      "figura": "compgeo_2021.jpg",
+      "credito": "Fig. 1 de dos Anjos et al. (2021).",
+      "abstract": "In addition to the ongoing development, pre-salt carbonate reservoir characterization remains a challenge, primarily due to inherent geological particularities. These challenges stimulate the use of well-established technologies, such as artificial intelligence algorithms, for image classification tasks. Therefore, this work intends to present an application of deep learning techniques to identify patterns in Brazilian pre-salt carbonate rock microtomographic images, thus making possible lithological classification. Four convolutional neural network models were proposed. The first model includes three convolutional layers followed by fully connected layers and is used as a base model for the following proposals. In the next two models, we replace the max pooling layer with a spatial pyramid pooling and a global average pooling layer. The last model uses a combination of spatial pyramid pooling followed by global average pooling in place of the last pooling layer. All models are compared using original images, when possible, as well as resized images. The dataset consists of 6,000 images from three different classes. The model performances were evaluated by each image individually, as well as by the most frequently predicted class for each sample. According to accuracy, Model 2 trained on resized images achieved the best results, reaching an average of 75.54% for the first evaluation approach and an average of 81.33% for the second. We developed a workflow to automate and accelerate the lithology classification of Brazilian pre-salt carbonate samples by categorizing microtomographic images using deep learning algorithms in a non-destructive way.",
+      "idioma": "en"
+    }
+  ],
+  "revisao": [
+    {
+      "id": "preprint_2026",
+      "ano": 2026,
+      "titulo": "Learning Fast-to-Long Acquisition Mapping for Denoising Micro-CT",
+      "autores": [
+        {
+          "nome": "Luan Vieira",
+          "membro": "luan"
+        },
+        {
+          "nome": "Aurea Pereira Martins Neta",
+          "membro": "aurea"
+        },
+        {
+          "nome": "Felipe Bevilaqua Foldes Guimarães",
+          "membro": ""
+        },
+        {
+          "nome": "Júlio de Castro Vargas Fernandes",
+          "membro": "julio"
+        },
+        {
+          "nome": "Carlos Eduardo Menezes dos Anjos",
+          "membro": "carlos"
+        },
+        {
+          "nome": "Alyne Duarte Vidal",
+          "membro": "alyne"
+        },
+        {
+          "nome": "Ricardo Alencar",
+          "membro": "ricardo"
+        },
+        {
+          "nome": "Lizianne Carvalho Medeiros",
+          "membro": "lizianne"
+        },
+        {
+          "nome": "Rodrigo Luna",
+          "membro": "rodrigo_luna"
+        },
+        {
+          "nome": "Rodrigo Surmas",
+          "membro": ""
+        },
+        {
+          "nome": "Alexandre Evsukoff",
+          "membro": "alexandre"
+        }
+      ],
+      "veiculo": "Research Square, publicado em 01/09/2026",
+      "doi": "10.21203/rs.3.rs-10856502/v1",
+      "links": [
+        {
+          "rotulo": "Código (GitHub)",
+          "url": "https://github.com/luancvieira/image-denoising"
+        },
+        {
+          "rotulo": "Visualizador (GitHub Pages)",
+          "url": "https://luancvieira.github.io/image-denoising/?sample=1&plane=axial&mode=gray&standardization=none"
+        }
+      ],
+      "figura": "preprint_2026_fig.jpg",
+      "credito": "Figura de Vieira et al. (2026).",
+      "abstract": "High-quality X-ray microtomography (micro-CT) is essential for digital rock analysis, but long acquisition times increase laboratory cost and reduce experimental throughput. Fast acquisitions provide a practical alternative, although the resulting images are degraded by stronger noise and reduced structural definition, which can affect downstream pore-scale characterization. In this work, we investigate supervised deep learning as a fast-to-long acquisition mapping for denoising micro-CT images of heterogeneous Brazilian pre-salt carbonate rocks. A dataset of 12 plug samples was acquired at three scan times: 2 min 35 s, 8 min, and 60 min, and the 60 min scan was used as the high-quality target for model training. Since the samples were not repositioned between scans, the volumes were naturally registered, enabling direct voxel-wise pairing between the 2 min 35 s fast inputs and the 60 min reference targets. Restormer and RED-CNN models were trained using a leave-one-out strategy at the plug level and evaluated over full 3D cropped volumes using PSNR and SSIM metrics. The trained Restormer models substantially improved image quality relative to the 2 min 35 s acquisition and outperformed the 8 min intermediate acquisition on average. A contrast-adjusted evaluation showed that acquisition-dependent gray-value shifts strongly affect metrics, but the trained Restormer models remained comparable to the 8 min scan in most samples, despite using less than one-third of its acquisition time. Qualitative and pore-structure analyses showed that the models reduce the noise pattern of fast acquisitions and improve pore and solid texture visibility, but small details absent from the fast input cannot be reliably recovered. These results indicate that learning a fast-to-long acquisition mapping can reduce the trade-off between scan time and image quality in carbonate micro-CT imaging. However, they also highlight limitations near the image resolution limit and under acquisition-dependent contrast variability.",
+      "idioma": "en"
+    }
+  ],
+  "completos": [
+    {
+      "id": "image_2026",
+      "ano": 2026,
+      "titulo": "Structure Tensor-Based Identification of Laminated Rocks in µ-CT Digital Rock Images",
+      "autores": [
+        {
+          "nome": "Felipe Bevilaqua Foldes Guimarães",
+          "membro": ""
+        },
+        {
+          "nome": "Júlio de Castro Vargas Fernandes",
+          "membro": "julio"
+        },
+        {
+          "nome": "Luan Coelho Vieira da Silva",
+          "membro": "luan"
+        },
+        {
+          "nome": "Carlos Eduardo Menezes dos Anjos",
+          "membro": "carlos"
+        },
+        {
+          "nome": "Marcelo Ramalho Albuquerque",
+          "membro": ""
+        },
+        {
+          "nome": "Rodrigo Surmas",
+          "membro": ""
+        },
+        {
+          "nome": "Alexandre Gonçalves Evsukoff",
+          "membro": "alexandre"
+        }
+      ],
+      "veiculo": "International Meeting for Applied Geoscience & Energy (IMAGE 2026), Houston, TX, EUA, 17/08/2026 a 20/08/2026",
+      "doi": "",
+      "links": [
+        {
+          "rotulo": "PDF (Google Drive)",
+          "url": "https://drive.google.com/file/d/1JgQ-UIC95ieDBzNXqPT6R4kgeAs4mCmf/view?usp=drivesdk"
+        }
+      ],
+      "abstract": "The identification of lamination patterns in rock samples is critical for understanding petrophysical properties behavior in heterogeneous rocks, as laminated structures can significantly influence fluid flow patterns and affect both routine core analysis (RCAL) and special core analysis (SCAL) measurements. Traditionally, the identification of these structures relies on subjective human interpretation, leading to inconsistencies and inefficiencies in large-scale analyses. In this work, we propose an automated method for identifying laminated samples from µ-CT images of rock plugs using the structure tensor method. The structure tensor provides local orientation information from images, which we compare against a uniform distribution using the Wasserstein distance. Our underlying assumption is that laminated samples exhibit a peaked orientation distribution indicating a predominant direction, while non-laminated samples show a more random distribution. A threshold on the computed Wasserstein distances is calibrated based on annotations from three human evaluators. Additionally, we classify each sample into vertical, horizontal, and inclined lamination categories by analyzing the mode of the orientation histogram. The proposed methodology has been validated against human annotations across 4,935 rock µ-CT images (14,805 slices considering three orthogonal views), primarily from carbonate fields in the Brazilian pre-salt formations, achieving an F1-Score of 0.71 for binary lamination detection and an F1-Score (macro) of 0.81 for orientation classification.",
+      "idioma": "en"
+    },
+    {
+      "id": "cilamce_2025",
+      "ano": 2025,
+      "titulo": "Applications of self-supervised deep learning in micro-tomography of pre-salt carbonate rocks",
+      "autores": [
+        {
+          "nome": "Carlos E. M. dos Anjos",
+          "membro": "carlos"
+        },
+        {
+          "nome": "Alexandre G. Evsukoff",
+          "membro": "alexandre"
+        },
+        {
+          "nome": "Rodrigo Surmas",
+          "membro": ""
+        },
+        {
+          "nome": "Kamaljit Singh",
+          "membro": ""
+        }
+      ],
+      "veiculo": "XLVI Ibero-Latin-American Congress on Computational Methods in Engineering (CILAMCE 2025), Vitória, ES, 24/11/2025 a 27/11/2025",
+      "doi": "10.55592/cilamce2025.v5i.14205",
+      "links": [],
+      "abstract": "Reservoir characterization relies on accurately capturing the complex pore-scale textures of carbonate rocks; however, annotated micro-CT data remain scarce and costly. Conventional digital rock workflows rely on CT and micro-CT imaging, plus labor-intensive image analysis, to derive petrophysical properties such as porosity and permeability, tasks complicated by the heterogeneity of pre-salt carbonates. Deep learning, leveraging multilayered neural networks, excels in extracting patterns from data without extensive preprocessing, enabling automation of rock image analysis and property estimation. A major challenge lies in maximizing unannotated data usage while learning from limited annotated samples. Self-supervised frameworks address this by pre-training models on pretext tasks before fine-tuning for downstream applications like permeability estimation. This approach reduces reliance on annotated data, leveraging abundant unannotated samples effectively. This work proposes the use of self-supervised deep learning models for different predictive tasks: image recovery and absolute permeability estimation. The permeability values for each sample were obtained through laboratory experiments. The image recovery task was chosen since rock micro-CT images contain observable visual patterns, making it a feasible task. The results aim to streamline digital rock physics, improving the speed and reliability of reservoir rock characterization from complex carbonate samples.",
+      "idioma": "en"
+    }
+  ],
+  "resumos": [
+    {
+      "ano": 2025,
+      "autores": [
+        {
+          "nome": "SILVA, L. C. V.",
+          "membro": "luan"
+        },
+        {
+          "nome": "FERNANDES, J. C. V.",
+          "membro": "julio"
+        },
+        {
+          "nome": "GUIMARÃES, F. B. F.",
+          "membro": ""
+        },
+        {
+          "nome": "LISBOA, P. H. B.",
+          "membro": ""
+        },
+        {
+          "nome": "ANJOS, C. E. M.",
+          "membro": "carlos"
+        },
+        {
+          "nome": "MATOS, T. F.",
+          "membro": ""
+        },
+        {
+          "nome": "ALBUQUERQUE, M. R.",
+          "membro": ""
+        },
+        {
+          "nome": "SURMAS, R.",
+          "membro": ""
+        },
+        {
+          "nome": "EVSUKOFF, A. G.",
+          "membro": "alexandre"
+        }
+      ],
+      "titulo": "Entropy-based textural heterogeneity measure applied to Brazilian pre-salt carbonate rocks",
+      "evento": "International Rock Imaging Summit (IRIS 2025)",
+      "doi": ""
+    },
+    {
+      "ano": 2025,
+      "autores": [
+        {
+          "nome": "ANJOS, C. E. M.",
+          "membro": "carlos"
+        },
+        {
+          "nome": "GUIMARÃES, F. B. F.",
+          "membro": ""
+        },
+        {
+          "nome": "FERNANDES, J. C. V.",
+          "membro": "julio"
+        },
+        {
+          "nome": "SILVA, L. C. V.",
+          "membro": "luan"
+        },
+        {
+          "nome": "LISBOA, P. H. B.",
+          "membro": ""
+        },
+        {
+          "nome": "LUNA, R. S.",
+          "membro": "rodrigo_luna"
+        },
+        {
+          "nome": "RAMALHO, M.",
+          "membro": ""
+        },
+        {
+          "nome": "SURMAS, R.",
+          "membro": ""
+        },
+        {
+          "nome": "EVSUKOFF, A. G.",
+          "membro": "alexandre"
+        }
+      ],
+      "titulo": "Computer vision benchmark for multi-resolution micro-CT images of carbonate rocks from the Brazilian pre-salt",
+      "evento": "InterPore 2025",
+      "doi": ""
+    },
+    {
+      "ano": 2025,
+      "autores": [
+        {
+          "nome": "GUIMARÃES, F. B. F.",
+          "membro": ""
+        },
+        {
+          "nome": "ANJOS, C. E. M.",
+          "membro": "carlos"
+        },
+        {
+          "nome": "FERNANDES, J. C. V.",
+          "membro": "julio"
+        },
+        {
+          "nome": "SILVA, L. V.",
+          "membro": "luan"
+        },
+        {
+          "nome": "LISBOA, P. H. B.",
+          "membro": ""
+        },
+        {
+          "nome": "ALBUQUERQUE, M. R.",
+          "membro": ""
+        },
+        {
+          "nome": "SURMAS, R.",
+          "membro": ""
+        },
+        {
+          "nome": "EVSUKOFF, A. G.",
+          "membro": "alexandre"
+        }
+      ],
+      "titulo": "Structure Tensor-Based Identification of Laminated Rocks in µ-CT Digital Rock Image",
+      "evento": "InterPore 2025, Albuquerque (NM, EUA)",
+      "doi": ""
+    },
+    {
+      "ano": 2025,
+      "autores": [
+        {
+          "nome": "MARTINS NETA, A. P.",
+          "membro": "aurea"
+        },
+        {
+          "nome": "FERNANDES, J. C. V.",
+          "membro": "julio"
+        },
+        {
+          "nome": "VIDAL, A. D.",
+          "membro": "alyne"
+        },
+        {
+          "nome": "MEDEIROS, L. C.",
+          "membro": "lizianne"
+        },
+        {
+          "nome": "ANJOS, C. E. M.",
+          "membro": "carlos"
+        },
+        {
+          "nome": "SURMAS, R.",
+          "membro": ""
+        },
+        {
+          "nome": "EVSUKOFF, A. G.",
+          "membro": "alexandre"
+        }
+      ],
+      "titulo": "Experimental Protocol for Porosity Mapping of Carbonate Rocks via Paired Dry–Wet Imaging and Statistical Estimation from Dry-State Data using Microtomographys",
+      "evento": "InterPore Brasil 2025, Florianópolis (SC)",
+      "doi": ""
+    },
+    {
+      "ano": 2021,
+      "autores": [
+        {
+          "nome": "ANJOS, C. E. M.",
+          "membro": "carlos"
+        },
+        {
+          "nome": "FERNANDES, J. C. V.",
+          "membro": "julio"
+        },
+        {
+          "nome": "AVILA, M. R. V.",
+          "membro": ""
+        },
+        {
+          "nome": "EVSUKOFF, A. G.",
+          "membro": "alexandre"
+        },
+        {
+          "nome": "EBECKEN, N. F. F.",
+          "membro": ""
+        },
+        {
+          "nome": "SURMAS, R.",
+          "membro": ""
+        },
+        {
+          "nome": "MATOS, T. F.",
+          "membro": ""
+        }
+      ],
+      "titulo": "Comparison of supervised and self supervised approaches for micro-CT lithology classification of carbonate rock samples",
+      "evento": "XLII Ibero-Latin-American Congress on Computational Methods in Engineering (CILAMCE), Rio de Janeiro",
+      "doi": ""
+    },
+    {
+      "ano": 2020,
+      "autores": [
+        {
+          "nome": "MENEZES, C. E.",
+          "membro": "carlos"
+        },
+        {
+          "nome": "VARGAS, M. R.",
+          "membro": ""
+        },
+        {
+          "nome": "VASCONCELOS, A. G. P.",
+          "membro": ""
+        },
+        {
+          "nome": "MEDEIROS, L.",
+          "membro": "lizianne"
+        },
+        {
+          "nome": "EVSUKOFF, A. G.",
+          "membro": "alexandre"
+        },
+        {
+          "nome": "SURMAS, R.",
+          "membro": ""
+        }
+      ],
+      "titulo": "Lithology classification on rock samples microtomographic images using artificial intelligence",
+      "evento": "InterPore 12th Annual Meeting (online)",
+      "doi": ""
+    },
+    {
+      "ano": 2020,
+      "autores": [
+        {
+          "nome": "VARGAS, M. R.",
+          "membro": ""
+        },
+        {
+          "nome": "VASCONCELOS, A. G. P.",
+          "membro": ""
+        },
+        {
+          "nome": "MENEZES, C. E.",
+          "membro": "carlos"
+        },
+        {
+          "nome": "MEDEIROS, L.",
+          "membro": "lizianne"
+        },
+        {
+          "nome": "EVSUKOFF, A. G.",
+          "membro": "alexandre"
+        },
+        {
+          "nome": "SURMAS, R.",
+          "membro": ""
+        }
+      ],
+      "titulo": "Petrophysical properties predictions using computerized tomographic images",
+      "evento": "InterPore 12th Annual Meeting (online)",
+      "doi": ""
+    },
+    {
+      "ano": 2019,
+      "autores": [
+        {
+          "nome": "ANJOS, C.",
+          "membro": "carlos"
+        },
+        {
+          "nome": "VARGAS, M.",
+          "membro": ""
+        },
+        {
+          "nome": "MARTINS NETA, A.",
+          "membro": "aurea"
+        },
+        {
+          "nome": "MARTINS, J.",
+          "membro": ""
+        },
+        {
+          "nome": "MEDEIROS, L.",
+          "membro": "lizianne"
+        },
+        {
+          "nome": "EVSUKOFF, A.",
+          "membro": "alexandre"
+        }
+      ],
+      "titulo": "Convolutional Neural Network for micro-CT image classification of carbonate rocks samples",
+      "evento": "16th International Congress of the Brazilian Geophysical Society & Expogef, Rio de Janeiro",
+      "doi": "10.22564/16cisbgf2019.097"
+    }
+  ]
+}

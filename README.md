@@ -1,7 +1,8 @@
 # Site IA-LAMCE
 
-Site dos grupos de pesquisa em inteligência artificial do LAMCE (COPPE/UFRJ): **Sobre nós** e uma página por grupo
-(Rocha Digital, Sísmica e Modelagem ambiental), cada uma com Sobre o grupo, Equipe e Newsletter.
+Site dos grupos de pesquisa em inteligência artificial do LAMCE (COPPE/UFRJ), com as abas **Sobre nós**, **Linhas de
+pesquisa** (Rocha Digital, Geofísica e Modelagem ambiental), **Equipe**, **Produções bibliográficas**, **Projetos**,
+**Dados** e **Newsletter**.
 
 Este repositório guarda o conteúdo (textos e imagens) e o gerador. O site é HTML estático: o gerador monta as páginas,
 que abrem com duplo clique em `index.html`, sem Python nem servidor.
@@ -64,7 +65,7 @@ mudou: abra a aba **Actions** do repositório para ver o que corrigir.
 
 | Comando | O que faz |
 | --- | --- |
-| `python gerador/site_gerar.py --verificar` | Só confere, sem gravar nada: JSON válido, campos com nome errado, datas (dd/mm/aaaa), endereços (http/https), DOIs, imagens que faltam ou muito grandes, autores e membros da equipe, ids repetidos. Gera o site numa pasta temporária e procura links quebrados. Termina com erro se achar problema. |
+| `python gerador/site_gerar.py --verificar` | Só confere, sem gravar nada: JSON válido, campos com nome errado, datas (dd/mm/aaaa), anos, endereços (http/https), DOIs, imagens que faltam ou muito grandes, autores e membros da equipe, ids repetidos. Gera o site numa pasta temporária e procura links quebrados. Termina com erro se achar problema. |
 | `python gerador/site_gerar.py --servir` | Confere, gera o site em `_site/` e abre o navegador em `http://localhost:8000`, só neste computador. Ctrl+C para parar. Com a porta ocupada: `--servir --porta 8001`. |
 | `python gerador/site_gerar.py` | Confere e gera o site em `_site/`. Abra `_site/index.html` com duplo clique. |
 
@@ -72,12 +73,18 @@ A pasta `_site/` não vai para o repositório: ela é refeita a cada geração.
 
 ## O que fica em cada arquivo
 
+Um arquivo por aba. Se um deles faltar ou estiver vazio, a aba aparece como "Em desenvolvimento.".
+
 | Pasta ou arquivo | O que tem |
 | --- | --- |
-| `conteudo/geral.json` | Título e descrição do site, Sobre nós, grupos, parceiros e LinkedIn do rodapé |
-| `conteudo/<grupo>.json` | Página de cada grupo: `rocha_digital.json`, `sismica.json` e `modelagem_ambiental.json` |
-| `imagens/<grupo>/` | `equipe/` (fotos), `artigos/` (figuras dos trabalhos) e `newsletter/` (imagens das postagens) |
-| `imagens/comum/` | `parceiros/` (logos do rodapé) e `modelo/` (foto padrão de quem ainda não tem foto) |
+| `conteudo/geral.json` | Título e descrição do site, texto de Sobre nós, parceiros e LinkedIn do rodapé, endereço do cartão de login |
+| `conteudo/linhas.json` | Linhas de pesquisa: imagem, resumo, descrição e áreas de atuação de cada linha |
+| `conteudo/equipe.json` | Equipe: coordenação e membros |
+| `conteudo/producoes.json` | Produções bibliográficas: artigos, artigos sob revisão, trabalhos completos e resumos |
+| `conteudo/projetos.json` | Projetos |
+| `conteudo/dados.json` | Dados: conjuntos de dados abertos |
+| `conteudo/newsletter.json` | Newsletter: postagens |
+| `imagens/` | Uma pasta por tipo: `linhas/`, `equipe/`, `producoes/`, `dados/`, `newsletter/`, `parceiros/` e `modelo/` (foto padrão de quem ainda não tem foto) |
 | `gerador/site_gerar.py` | Gera o site e faz os testes; o estilo e as cores (modo claro e escuro) também ficam nele |
 | `.github/workflows/publicar.yml` | Teste a cada envio e publicação no GitHub Pages (ramo `main`) |
 
@@ -86,38 +93,38 @@ A pasta `_site/` não vai para o repositório: ela é refeita a cada geração.
 | Chave | O que é |
 | --- | --- |
 | `titulo`, `descricao` | Nome do site e descrição curta (usada pelos buscadores) |
-| `sobre` | Parágrafos de Sobre nós (uma lista, um texto por parágrafo) |
-| `grupos` | `{"id", "nome", "resumo"}` de cada grupo, na ordem das abas. O resumo é o texto do cartão do grupo em Sobre nós |
-| `parceiros` | Rodapé: `{"sigla", "nome", "url", "logo"}`. O logo fica em `imagens/comum/parceiros/`. Com `"destaque": true`, o parceiro vai para a primeira linha |
+| `sobre` | Parágrafos de Sobre nós (uma lista, um texto por parágrafo). Abaixo deles, a aba mostra um cartão por linha de pesquisa |
+| `parceiros` | Rodapé: `{"sigla", "nome", "url", "logo"}`. O logo fica em `imagens/parceiros/`. Com `"destaque": true`, o parceiro vai para a primeira linha |
 | `linkedin` | Rodapé: `{"rotulo", "url"}` |
 | `login_dados` | Endereço para onde leva o cartão *Dados Rocha Digital* da página de Login (a plataforma do LAMCE). Vazio: no site completo, o cartão abre o login das abas de dados |
 
-**`conteudo/<grupo>.json`**
+**Os outros arquivos**
 
-| Chave | Onde aparece |
+| Arquivo › chave | Onde aparece |
 | --- | --- |
-| `descricao` | Sobre o grupo, no topo (lista de parágrafos) |
-| `expertise` | Áreas de atuação: `{"titulo", "texto"}` |
-| `coordenador` | Equipe, em primeiro lugar. Mesmo formato de um membro, mais `papel` (padrão: "Coordenador") |
-| `equipe` | Equipe, em ordem alfabética (automática) |
-| `artigos` | Produção bibliográfica › Artigos em periódicos |
-| `revisao` | Artigos sob revisão de pares (mesmo formato de `artigos`) |
-| `completos` | Trabalhos em congressos › Trabalhos completos (mesmo formato de `artigos`) |
-| `resumos` | Trabalhos em congressos › Resumos apresentados |
-| `postagens` | Newsletter |
+| `linhas.json` › `linhas` | Linhas de pesquisa, na ordem do arquivo: a imagem gira sozinha e, ao clicar, aparecem a descrição e as áreas de atuação. Em Sobre nós, os cartões das linhas usam o `resumo` |
+| `equipe.json` › `coordenador` | Equipe, em primeiro lugar. Mesmo formato de um membro, mais `papel` (padrão: "Coordenador") |
+| `equipe.json` › `equipe` | Equipe, em ordem alfabética (automática) |
+| `producoes.json` › `artigos` | Artigos em periódicos |
+| `producoes.json` › `revisao` | Artigos sob revisão de pares (mesmo formato de `artigos`) |
+| `producoes.json` › `completos` | Trabalhos em congressos › Trabalhos completos (mesmo formato de `artigos`) |
+| `producoes.json` › `resumos` | Trabalhos em congressos › Resumos apresentados |
+| `projetos.json` › `projetos` | Projetos: em andamento (sem ano de fim) e concluídos, do mais novo para o mais antigo (automático), com filtro por tipo |
+| `dados.json` › `conjuntos` | Dados |
+| `newsletter.json` › `postagens` | Newsletter |
 
-Trabalhos, resumos e postagens aparecem na ordem do arquivo: ponha o mais novo no início da lista. Parte vazia aparece
-como "Em desenvolvimento.".
+Trabalhos, resumos, conjuntos de dados e postagens aparecem na ordem do arquivo: ponha o mais novo no início da lista.
 
-**Formatação:** nos textos corridos (descrição, Sobre nós, áreas de atuação, parágrafos das postagens e créditos),
-`**negrito**`, `*itálico*` e `[texto](https://link)` viram formatação. Nomes, títulos, bios e abstracts saem como estão.
+**Formatação:** nos textos corridos (Sobre nós, resumo e descrição das linhas, áreas de atuação, parágrafos das
+postagens e créditos), `**negrito**`, `*itálico*` e `[texto](https://link)` viram formatação. Nomes, títulos, bios,
+abstracts e as descrições de projetos e de dados saem como estão.
 
 ## Exemplos para copiar
 
 Cole o exemplo dentro da lista certa (`[ … ]`), separado dos outros itens por vírgula, e troque os valores. Campos sem
 uso podem ser apagados ou ficar vazios (`""`).
 
-**Artigo** (em `artigos`; o mesmo formato vale para `revisao` e `completos`):
+**Artigo** (em `artigos` de `producoes.json`; o mesmo formato vale para `revisao` e `completos`):
 
 ```json
 {
@@ -141,10 +148,10 @@ uso podem ser apagados ou ficar vazios (`""`).
 - `membro` liga o autor a alguém da equipe (o `id` da pessoa): o nome sai em negrito, com o cartão da pessoa ao passar
   o mouse.
 - `doi`: só o código (`10.…`), sem `https://doi.org/`. O título vira link para o DOI.
-- `figura`: arquivo em `imagens/<grupo>/artigos/`. Sem figura, o cartão usa a largura toda.
+- `figura`: arquivo em `imagens/producoes/`. Sem figura, o cartão usa a largura toda.
 - `idioma`: `"en"` mostra o texto como *Abstract*; `"pt"`, como *Resumo*.
 
-**Resumo apresentado em congresso** (em `resumos`):
+**Resumo apresentado em congresso** (em `resumos` de `producoes.json`):
 
 ```json
 {
@@ -156,7 +163,46 @@ uso podem ser apagados ou ficar vazios (`""`).
 }
 ```
 
-**Membro da equipe** (em `equipe`; a foto vai para `imagens/<grupo>/equipe/`):
+**Projeto** (em `projetos` de `projetos.json`):
+
+```json
+{
+  "inicio": 2026,
+  "fim": null,
+  "tipo": "Pesquisa",
+  "titulo": "Título do projeto",
+  "descricao": "Descrição do projeto."
+}
+```
+
+- `fim`: o ano de fim, sem aspas; `null` enquanto o projeto está em andamento.
+- `tipo`: `"Pesquisa"`, `"Desenvolvimento"` ou `"Ensino"` (vira um botão do filtro).
+
+**Conjunto de dados** (em `conjuntos` de `dados.json`):
+
+```json
+{
+  "id": "nome_curto",
+  "ano": 2026,
+  "titulo": "Título do conjunto de dados",
+  "autores": [{"nome": "Nome Completo da Pessoa", "membro": "id_da_pessoa"}, {"nome": "Outra Pessoa"}],
+  "repositorio": "Zenodo",
+  "licenca": "CC BY 4.0",
+  "doi": "10.1234/zenodo.000000",
+  "url": "https://zenodo.org/records/000000",
+  "artigo": "nome_curto_2026",
+  "figura": "nome_curto.jpg",
+  "credito": "Origem da figura.",
+  "descricao": ["Primeiro parágrafo.", "Segundo parágrafo."],
+  "idioma": "en"
+}
+```
+
+- `url`: a página dos dados (o botão *Acessar os dados*). Sem `url`, o título leva ao DOI.
+- `artigo`: o `id` de um artigo de `producoes.json`; aparece o botão *Artigo relacionado*.
+- `figura`: arquivo em `imagens/dados/`, ou `producoes/<arquivo>` para usar a figura de um artigo.
+
+**Membro da equipe** (em `equipe` de `equipe.json`; a foto vai para `imagens/equipe/`):
 
 ```json
 {
@@ -171,7 +217,7 @@ uso podem ser apagados ou ficar vazios (`""`).
 
 O `id` é o que os autores (`membro`) e as postagens (`autor`) usam. Sem foto, aparece a foto padrão.
 
-**Postagem da newsletter** (em `postagens`; a imagem vai para `imagens/<grupo>/newsletter/`):
+**Postagem da newsletter** (em `postagens` de `newsletter.json`; a imagem vai para `imagens/newsletter/`):
 
 ```json
 {
@@ -191,16 +237,31 @@ O `id` é o que os autores (`membro`) e as postagens (`autor`) usam. Sem foto, a
 - `alt`: descrição da imagem para quem não a vê (leitores de tela).
 - `prazos` aparece como "Datas importantes"; pode ficar de fora.
 
-**Grupo novo:** em `conteudo/geral.json`, inclua `{"id": "novo_grupo", "nome": "Novo grupo", "resumo": "…"}` em
-`grupos` e crie `conteudo/novo_grupo.json` (pode começar com `{}`). As imagens vão para `imagens/novo_grupo/`. O `id`
-usa só letras minúsculas sem acento, números e `_`.
+**Linha de pesquisa** (em `linhas` de `linhas.json`; a imagem vai para `imagens/linhas/`):
+
+```json
+{
+  "id": "nova_linha",
+  "nome": "Nova linha",
+  "resumo": "Uma frase sobre a linha (aparece sobre a imagem e no cartão de Sobre nós).",
+  "imagem": "nova_linha.jpg",
+  "alt": "O que a imagem mostra",
+  "credito": "Origem da imagem.",
+  "descricao": ["Primeiro parágrafo.", "Segundo parágrafo."],
+  "areas": [{"titulo": "Área de atuação", "texto": "Uma ou duas frases."}]
+}
+```
+
+- `id`: só letras minúsculas sem acento, números e `_`. O link direto para a linha é `index.html?aba=linhas&secao=<id>`.
+- `imagem`: de preferência larga (16:9 ou mais), com cerca de 1600 px de largura.
+- Sem `descricao` ou sem `areas`, a parte aparece como "Em desenvolvimento.".
 
 ## Imagens
 
 - Nome do arquivo sem espaços nem acentos (por exemplo, `tipm_2025_fig5.jpg`).
 - Fotos da equipe quadradas (por exemplo, 400 × 400 px), em JPG.
-- Figuras e imagens de postagens em JPG ou PNG, com até cerca de 1600 px de largura e 0,5 MB. O teste avisa acima de
-  1 MB.
+- Figuras, imagens das linhas e das postagens em JPG ou PNG, com até cerca de 1600 px de largura e 0,5 MB. O teste
+  avisa acima de 1 MB.
 - Largura e altura são lidas do próprio arquivo; não é preciso informar.
 - Uma imagem que deixou de ser usada pode ser apagada da pasta (`git rm imagens/…`).
 
@@ -209,14 +270,14 @@ usa só letras minúsculas sem acento, números e `_`.
 - Os itens de uma lista são separados por vírgula; depois do último, não há vírgula.
 - Textos vão entre aspas duplas (`"…"`). Aspas dentro do texto: `\"`.
 - Não há quebra de linha dentro de um texto: cada parágrafo é um item da lista.
-- Números (`ano`) vão sem aspas.
+- Números (`ano`, `inicio`, `fim`) vão sem aspas.
 - Salve em UTF-8 (o padrão do VS Code e do Bloco de Notas atual).
 
 O `--verificar` mostra a linha e a coluna do erro.
 
 ## Desfazer uma alteração
 
-- Antes do commit: `git restore conteudo/rocha_digital.json` volta o arquivo à última versão enviada.
+- Antes do commit: `git restore conteudo/producoes.json` volta o arquivo à última versão enviada.
 - Depois do envio: `git log --oneline` mostra os commits. `git revert <código>` seguido de `git push` desfaz um deles.
 
 ## Publicação no GitHub Pages (configuração, uma vez)
@@ -229,11 +290,10 @@ pago (Pro, Team ou Enterprise), e o site publicado continua aberto a todos.
 ## Site final (servidor do LAMCE)
 
 O site publicado no GitHub Pages não tem as abas de dados. O site que vai para o servidor do LAMCE é a versão
-completa do grupo Rocha Digital: o mesmo conteúdo deste
-repositório mais as abas de dados, que ficam só no computador de quem cuida delas e não vêm para o GitHub. Depois do
-envio (`git push`), essa pessoa traz a versão nova (`git pull`) e gera o site completo com o script dela, que chama a
-função `gerar` de `gerador/site_gerar.py` com o parâmetro `completo`. O envio ao servidor (por FTP) será definido
-depois.
+completa: o mesmo conteúdo deste repositório mais as abas de dados do Rocha Digital, que ficam só no computador de quem
+cuida delas e não vêm para o GitHub. Depois do envio (`git push`), essa pessoa traz a versão nova (`git pull`) e gera o
+site completo com o script dela, que chama a função `gerar` de `gerador/site_gerar.py` com o parâmetro `completo`. O
+envio ao servidor (por FTP) será definido depois.
 
 ## Login dos dados (para o TI do LAMCE)
 

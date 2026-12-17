@@ -1,0 +1,79 @@
+{
+  "postagens": [
+    {
+      "id": "interpore-2027",
+      "data": "16/12/2026",
+      "autor": "luan",
+      "tags": [
+        "Eventos",
+        "InterPore 2027"
+      ],
+      "titulo": "InterPore 2027: o principal congresso de meios porosos do mundo chega ao Brasil",
+      "imagem": {
+        "arquivo": "rio_de_janeiro.jpg",
+        "largura": 1280,
+        "altura": 771,
+        "alt": "Enseada de Botafogo ao pôr do sol, com o Cristo Redentor ao fundo, vista do Pão de Açúcar",
+        "credito": "Rio de Janeiro visto do Pão de Açúcar. Foto: Wilfredo Rodríguez (Wilfredor), [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Rio_skyline_and_Cristo_Redentor_from_Sugarloaf_Mountain,_Brazil.jpg), domínio público (CC0)."
+      },
+      "paragrafos": [
+        "O **InterPore 2027**, 19ª Conferência Anual da InterPore (International Society for Porous Media), será de **10 a 13 de maio de 2027, no Rio de Janeiro**. É o **principal congresso de meios porosos do mundo**, e a edição de 2027 traz a comunidade internacional da área **para o Brasil**.",
+        "O congresso reúne academia e indústria, da teoria fundamental às aplicações em energia, meio ambiente, saúde e materiais. A programação tem palestras plenárias e convidadas, minissimpósios, sessões orais e de pôsteres e uma sessão especial sobre imageamento e meios porosos, tema central do nosso trabalho em rocha digital. Nos dias 9 e 14 de maio há cursos, antes e depois do congresso. O local é o Windsor Barra Hotel, na Barra da Tijuca.",
+        "Atenção aos prazos: a **submissão de resumos vai até 11/01/2027** e a **inscrição com desconto (*early bird*), até 12/03/2027**. Os demais prazos estão no quadro abaixo. A inscrição de não membros já inclui a anuidade de 2027 da InterPore, e há auxílios (*conference grants*) para estudantes de pós-graduação e para pesquisadores de países de renda baixa e média.",
+        "Marcamos presença no InterPore desde 2020, mais recentemente nas edições de Albuquerque (EUA), em 2025, e de Nantes (França), em 2026. Em 2027, estaremos presentes no Rio, com apresentações orais e pôsteres."
+      ],
+      "prazos": [
+        {
+          "data": "11/01/2027",
+          "texto": "Fim da submissão de resumos"
+        },
+        {
+          "data": "12/02/2027",
+          "texto": "Divulgação dos resumos aceitos"
+        },
+        {
+          "data": "12/03/2027",
+          "texto": "Fim da inscrição com desconto"
+        },
+        {
+          "data": "26/03/2027",
+          "texto": "Inscrição de quem apresenta oral presencial"
+        },
+        {
+          "data": "16/04/2027",
+          "texto": "Inscrição de quem apresenta pôster ou on-line"
+        },
+        {
+          "data": "09/05/2027",
+          "texto": "Cursos"
+        },
+        {
+          "data": "10/05/2027 a 13/05/2027",
+          "texto": "Congresso"
+        },
+        {
+          "data": "14/05/2027",
+          "texto": "Cursos"
+        }
+      ],
+      "links": [
+        {
+          "rotulo": "Site oficial",
+          "url": "https://event.fourwaves.com/interpore2027"
+        },
+        {
+          "rotulo": "Submissão de resumos",
+          "url": "https://event.fourwaves.com/interpore2027/submission"
+        },
+        {
+          "rotulo": "Datas importantes",
+          "url": "https://event.fourwaves.com/interpore2027/pages/c1c7480d-d48d-455f-a834-00e508ce196a"
+        },
+        {
+          "rotulo": "Valores de inscrição",
+          "url": "https://event.fourwaves.com/interpore2027/pages/391bc570-64d7-447e-8169-175c1fdc6847"
+        }
+      ]
+    }
+  ]
+}

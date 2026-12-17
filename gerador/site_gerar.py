@@ -8,49 +8,56 @@ O README explica como atualizar o conteúdo. No GitHub, o workflow .github/workf
 conferência a cada push e, no ramo main, gera e publica o site no GitHub Pages.
 
 Onde fica cada coisa (no repositório)
-  conteudo/geral.json          título, Sobre nós, grupos (nome e resumo do cartão), parceiros e LinkedIn do rodapé
-  conteudo/<grupo>.json        página de cada grupo: descrição, áreas de atuação (chave expertise), equipe, produção e newsletter
-  imagens/<grupo>/             equipe/ (fotos), artigos/ (figuras) e newsletter/ (imagens das postagens)
-  imagens/comum/               parceiros/ (logos) e modelo/ (foto padrão de quem ainda não tem foto)
-  gerador/site_gerar.py        este arquivo: monta as páginas, o menu e o estilo, e confere o conteúdo
+  conteudo/geral.json        título, Sobre nós, parceiros e LinkedIn do rodapé, endereço do cartão de login dos dados
+  conteudo/linhas.json       Linhas de pesquisa: nome, resumo, imagem, descrição e áreas de atuação de cada linha
+  conteudo/equipe.json       Equipe: coordenação e membros
+  conteudo/producoes.json    Produções bibliográficas: artigos, artigos sob revisão, trabalhos completos e resumos
+  conteudo/projetos.json     Projetos
+  conteudo/dados.json        Dados: conjuntos de dados abertos
+  conteudo/newsletter.json   Newsletter: postagens
+  imagens/                   uma pasta por tipo: linhas/, equipe/, producoes/, dados/, newsletter/, parceiros/ e
+                             modelo/ (foto padrão de quem ainda não tem foto)
+  gerador/site_gerar.py      este arquivo: monta as páginas, o menu e o estilo, e confere o conteúdo
 
 O que sai (na pasta de saída)
-  index.html                   menu: Sobre nós e uma aba por grupo (sub-abas Sobre o grupo, Equipe e Newsletter);
-                               à direita, o botão Login, que abre login/index.html
-  login/index.html             o cartão Dados Rocha Digital
-  login/login.js               só no site completo: o login dos dados, num arquivo à parte (ver escrever_login)
-  sobre/index.html             Sobre nós (geral), com os cartões dos grupos
-  <grupo>/index.html, equipe.html e newsletter.html
-  comum/style.css e comum/img/ estilo e imagens comuns; <grupo>/img/ imagens do grupo
+  index.html                 menu com as abas (Sobre nós, Linhas de pesquisa, Equipe, Produções bibliográficas,
+                             Projetos, Dados e Newsletter) e, à direita, o modo claro/escuro e o botão Login
+  <aba>/index.html           uma página por aba: sobre, linhas, equipe, producoes, projetos, dados, newsletter e login
+  login/login.js             só no site completo: o login dos dados, num arquivo à parte (ver escrever_login)
+  comum/style.css            o estilo; comum/img/ tem a cópia de imagens/
 
-Textos: nos campos de texto corrido (descrição, Sobre nós, áreas de atuação, parágrafos e créditos), **negrito**,
-*itálico* e [texto](https://link) viram HTML. Nomes, títulos, bios e abstracts saem como estão.
+Textos: nos campos de texto corrido (Sobre nós, resumo e descrição das linhas, áreas de atuação, parágrafos e
+créditos), **negrito**, *itálico* e [texto](https://link) viram HTML. Nomes, títulos, bios, abstracts e as descrições
+de projetos e de dados saem como estão.
 O site gerado é estático: abre com duplo clique em index.html, sem Python.
 
-O site completo do grupo Rocha Digital (com as abas restritas e o login delas) é gerado fora do repositório,
-chamando gerar() com o parâmetro completo (ver site_gerar.py na pasta registro do projeto). O login dele fica num
-arquivo à parte, login/login.js, que pode ser trocado pelo login de um servidor sem mexer no resto.
+O site completo (com as abas restritas e o login delas) é gerado fora do repositório, chamando gerar() com o
+parâmetro completo (ver site_gerar.py na pasta registro do projeto). O login dele fica num arquivo à parte,
+login/login.js, que pode ser trocado pelo login de um servidor sem mexer no resto.
 """
 import argparse
 import hashlib
 import html
 import json
+import posixpath
 import re
 import shutil
 import struct
 import sys
 import tempfile
 import unicodedata
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
-# páginas de cada grupo: chave -> (arquivo, rótulo da sub-aba)
-PAGINAS = {"sobre": ("index.html", "Sobre o grupo"), "equipe": ("equipe.html", "Equipe"),
-           "newsletter": ("newsletter.html", "Newsletter")}
-FOTO_PADRAO = "../comum/img/modelo/pessoa.svg"   # membro sem foto
+# abas públicas, na ordem do menu: id (pasta da página e valor de ?aba=) -> rótulo
+ABAS = {"sobre": "Sobre nós", "linhas": "Linhas de pesquisa", "equipe": "Equipe",
+        "producoes": "Produções bibliográficas", "projetos": "Projetos", "dados": "Dados", "newsletter": "Newsletter"}
+IMG = "../comum/img"                               # imagens vistas de uma página (cada página fica em <aba>/index.html)
+FOTO_PADRAO = IMG + "/modelo/pessoa.svg"           # membro sem foto
 EM_DESENVOLVIMENTO = "Em desenvolvimento."         # mensagem das partes ainda sem conteúdo
-RESERVADOS = {"sobre", "login", "admin", "comum", "img", "index", "geral"}   # não podem ser id de grupo
+TIPOS_PROJETO = ("Pesquisa", "Desenvolvimento", "Ensino")   # ordem dos filtros da aba Projetos
 esc = html.escape
 
 
@@ -65,21 +72,43 @@ def pid(p):
     return p.get("id") or slug(p.get("nome", ""))
 
 
-class Grupo:
-    """Um grupo: id, nome e resumo vêm de geral.json; o resto, de conteudo/<id>.json (o que faltar fica vazio)."""
+def lid(linha):
+    """id da linha de pesquisa (link direto ?aba=linhas&secao=<id>): o campo id ou, sem ele, o nome."""
+    return linha.get("id") or slug(linha.get("nome", ""))
 
-    def __init__(self, info, dados):
-        self.id, self.nome, self.resumo = info["id"], info.get("nome") or info["id"], info.get("resumo", "")
-        self.descricao = dados.get("descricao", "")
-        self.expertise = [x for x in dados.get("expertise", []) if x.get("titulo")]
-        c = dados.get("coordenador") or {}
+
+def ler_json(caminho):
+    with open(caminho, encoding="utf-8-sig") as f:   # utf-8-sig: aceita também arquivo salvo com BOM
+        return json.load(f)
+
+
+class Conteudo:
+    """Todo o conteúdo do site: geral.json e um arquivo por aba em conteudo/ (o que faltar fica vazio)."""
+
+    def __init__(self, pasta):
+        pasta = Path(pasta)
+
+        def arquivo(nome):
+            caminho = pasta / f"{nome}.json"
+            return ler_json(caminho) if caminho.exists() else {}
+
+        def itens(dados, chave, campo):   # itens sem o campo principal (nome ou título) não aparecem
+            return [x for x in dados.get(chave) or [] if x.get(campo)]
+
+        self.geral = ler_json(pasta / "geral.json")
+        self.linhas = itens(arquivo("linhas"), "linhas", "nome")
+        eq = arquivo("equipe")
+        c = eq.get("coordenador") or {}
         self.coordenador = c if c.get("nome") else None
-        self.equipe = [p for p in dados.get("equipe", []) if p.get("nome")]
-        self.artigos = [a for a in dados.get("artigos", []) if a.get("titulo")]
-        self.revisao = [a for a in dados.get("revisao", []) if a.get("titulo")]
-        self.completos = [a for a in dados.get("completos", []) if a.get("titulo")]
-        self.resumos = [r for r in dados.get("resumos", []) if r.get("titulo")]
-        self.postagens = [p for p in dados.get("postagens", []) if p.get("titulo")]
+        self.equipe = itens(eq, "equipe", "nome")
+        pr = arquivo("producoes")
+        self.artigos = itens(pr, "artigos", "titulo")
+        self.revisao = itens(pr, "revisao", "titulo")
+        self.completos = itens(pr, "completos", "titulo")
+        self.resumos = itens(pr, "resumos", "titulo")
+        self.projetos = itens(arquivo("projetos"), "projetos", "titulo")
+        self.conjuntos = itens(arquivo("dados"), "conjuntos", "titulo")
+        self.postagens = itens(arquivo("newsletter"), "postagens", "titulo")
         self.links_extra = {}   # links só do site completo, por id do trabalho
 
     def pessoas(self):
@@ -88,24 +117,9 @@ class Grupo:
     def membro(self, mid):
         return next((p for p in self.pessoas() if pid(p) == mid), None) if mid else None
 
-
-def ler_json(caminho):
-    with open(caminho, encoding="utf-8-sig") as f:   # utf-8-sig: aceita também arquivo salvo com BOM
-        return json.load(f)
-
-
-def carregar(conteudo):
-    geral = ler_json(conteudo / "geral.json")
-    grupos, vistos = [], set()
-    for info in geral.get("grupos", []):
-        gid = info.get("id", "")
-        if not re.fullmatch(r"[a-z0-9_]+", gid) or gid in RESERVADOS or gid in vistos:
-            print(f"  AVISO: grupo ignorado, id inválido ou repetido: {gid!r}")
-            continue
-        vistos.add(gid)
-        arq = conteudo / f"{gid}.json"
-        grupos.append(Grupo(info, ler_json(arq) if arq.exists() else {}))
-    return geral, grupos
+    def trabalho(self, tid):
+        """Artigo ou trabalho completo pelo id (usado no link do conjunto de dados para o artigo)."""
+        return next((a for a in self.artigos + self.revisao + self.completos if a.get("id") == tid), None) if tid else None
 
 
 # ---------------- texto ----------------
@@ -184,8 +198,20 @@ def dimensoes(caminho):
 
 
 def img(valor, pasta):
-    """Nome de arquivo -> img/<pasta>/<nome>. Com "/" no valor, o caminho vale como está (relativo à pasta do grupo)."""
-    return valor if "/" in valor else f"img/{pasta}/{valor}"
+    """Imagem -> endereço visto de uma página: o nome do arquivo vira ../comum/img/<pasta>/<nome>; com "/", o valor é um
+    caminho dentro de imagens/ (por exemplo, producoes/figura.jpg, para usar a figura de um artigo noutra aba)."""
+    return f"{IMG}/{valor}" if "/" in valor else f"{IMG}/{pasta}/{valor}"
+
+
+def arquivo_saida(saida, src):
+    """Arquivo, na pasta de saída, de uma imagem com o endereço src visto de uma página (src como em img())."""
+    return Path(saida) / posixpath.normpath("pagina/" + src)
+
+
+def tamanho(saida, src):
+    """width e height da imagem, lidos do arquivo já copiado (o navegador reserva o espaço antes de carregar)."""
+    wh = dimensoes(arquivo_saida(saida, src))
+    return f' width="{wh[0]}" height="{wh[1]}"' if wh else ""
 
 
 def foto(p):
@@ -225,22 +251,32 @@ def pill(rot, url, alvo="_blank"):
     return f'<a class="pill" href="{esc(url)}" target="{esc(alvo)}"{rel}>{ico}{esc(rot)}</a>'
 
 
-def link_aba(rot, aba, pagina=None, classe="pill"):
-    """Link para outra aba do site: dentro do site, troca a aba sem recarregar; fora dele, abre o index.html."""
-    destino = aba + (f"/{pagina}" if pagina else "")
-    href = f"../index.html?aba={aba}" + (f"&pagina={pagina}" if pagina else "")
-    return f'<a class="{classe}" href="{esc(href)}" target="_top" data-ir="{esc(destino)}">{esc(rot)}</a>'
+ICO_ANTERIOR = ('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" '
+                'stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>')
+ICO_PROXIMA = ('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" '
+               'stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>')
+ICO_PAUSA = ('<svg class="ico-pausa" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke="currentColor" '
+             'stroke-width="2.6" stroke-linecap="round"/></svg>')
+ICO_PLAY = '<svg class="ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>'
+
+
+def link_aba(rot, aba, secao=None, classe="pill"):
+    """Link para outra aba do site (e, opcional, uma seção dela): dentro do site, troca a aba sem recarregar; fora
+    dele, abre o index.html."""
+    href = f"../index.html?aba={aba}" + (f"&secao={secao}" if secao else "")
+    alvo = f' data-secao="{esc(secao)}"' if secao else ""
+    return f'<a class="{classe}" href="{esc(href)}" target="_top" data-ir="{esc(aba)}"{alvo}>{esc(rot)}</a>'
 
 
 def info_card(titulo, texto):
     return f'<article class="info-card"><h4>{esc(titulo)}</h4><p>{formatar(texto)}</p></article>'
 
 
-def autores_html(g, autores, sep=", "):
+def autores_html(c, autores, sep=", "):
     """Autores; os da equipe (campo membro) em negrito e com o cartão da pessoa ao passar o mouse (ou tocar)."""
     partes = []
     for a in autores:
-        m = g.membro(a.get("membro"))
+        m = c.membro(a.get("membro"))
         partes.append(f'<strong class="autor-equipe" tabindex="0" data-p="{esc(pid(m))}">{esc(a["nome"])}</strong>'
                       if m else esc(a["nome"]))
     return sep.join(partes)
@@ -264,8 +300,8 @@ def card_pessoa(p):
 </article>'''
 
 
-def card_trabalho(g, a, saida):
-    itens = [l for l in a.get("links", []) + g.links_extra.get(a.get("id"), []) if l.get("url")]
+def card_trabalho(c, a, saida):
+    itens = [l for l in a.get("links", []) + c.links_extra.get(a.get("id"), []) if l.get("url")]
     doi = (a.get("doi") or "").strip()
     links = ([pill(f"DOI {doi}", f"https://doi.org/{doi}")] if doi else []) + [
         pill(l.get("rotulo") or l["url"], l["url"], l.get("alvo") or "_blank") for l in itens]
@@ -273,8 +309,8 @@ def card_trabalho(g, a, saida):
     titulo = (f'<a href="{esc(url_titulo)}" target="_blank" rel="noopener">{esc(a["titulo"])}</a>' if url_titulo
               else esc(a["titulo"]))
     if a.get("figura"):
-        src = img(a["figura"], "artigos")
-        wh = dimensoes(saida / g.id / src)
+        src = img(a["figura"], "producoes")
+        wh = dimensoes(arquivo_saida(saida, src))
         tam = f' width="{wh[0]}" height="{wh[1]}"' if wh else ""
         figura = (f'<figure class="fig"><a href="{esc(src)}" target="_blank"><img src="{esc(src)}"{tam} '
                   f'alt="Figura de exemplo: {esc(a["titulo"])}"></a>'
@@ -295,31 +331,69 @@ def card_trabalho(g, a, saida):
   <div class="corpo">
     <p class="meta"><span class="ano">{esc(str(a.get("ano", "")))}</span> {esc(a.get("veiculo", ""))}</p>
     <h3>{titulo}</h3>
-    <p class="autores">{autores_html(g, a.get("autores", []))}</p>
+    <p class="autores">{autores_html(c, a.get("autores", []))}</p>
     <div class="links">{"".join(links)}</div>
     {texto}
   </div>
 </article>'''
 
 
-def item_congresso(g, r):
+def card_conjunto(c, d, saida):
+    """Cartão de um conjunto de dados: repositório e licença, título (link para os dados), autores, links (dados, DOI,
+    artigo relacionado e outros), figura e descrição."""
+    doi, url = (d.get("doi") or "").strip(), (d.get("url") or "").strip()
+    links = [pill("Acessar os dados", url)] if url else []
+    if doi:
+        links.append(pill(f"DOI {doi}", f"https://doi.org/{doi}"))
+    if c.trabalho(d.get("artigo")):
+        links.append(link_aba("Artigo relacionado", "producoes", d["artigo"]))
+    links += [pill(l.get("rotulo") or l["url"], l["url"]) for l in d.get("links", []) if l.get("url")]
+    destino = url or (f"https://doi.org/{doi}" if doi else "")
+    titulo = (f'<a href="{esc(destino)}" target="_blank" rel="noopener">{esc(d["titulo"])}</a>' if destino
+              else esc(d["titulo"]))
+    meta = " · ".join(esc(x) for x in (d.get("repositorio") or "", "Licença " + d["licenca"] if d.get("licenca") else "") if x)
+    figura = ""
+    if d.get("figura"):
+        src = img(d["figura"], "dados")
+        figura = (f'<figure class="fig"><a href="{esc(src)}" target="_blank"><img src="{esc(src)}"{tamanho(saida, src)} '
+                  f'alt="Figura de exemplo: {esc(d["titulo"])}"></a>'
+                  f'<figcaption>{formatar(d.get("credito") or "")}</figcaption></figure>')
+    descricao = d.get("descricao") or []
+    partes = [descricao] if isinstance(descricao, str) else descricao
+    lang = ' lang="en"' if (d.get("idioma") or "en") == "en" else ""
+    corpo = "".join(f"<p{lang}>{esc(p)}</p>" for p in partes if p and p.strip())
+    texto = f'<details class="resumo" open><summary>Descrição</summary>{corpo}</details>' if corpo else ""
+    classe = "trabalho" if figura else "trabalho sem-fig"
+    return f'''<article class="{classe}" id="{esc(d.get("id") or slug(d["titulo"]))}">
+  {figura}
+  <div class="corpo">
+    <p class="meta"><span class="ano">{esc(str(d.get("ano", "")))}</span> {meta}</p>
+    <h3>{titulo}</h3>
+    <p class="autores">{autores_html(c, d.get("autores", []))}</p>
+    <div class="links">{"".join(links)}</div>
+    {texto}
+  </div>
+</article>'''
+
+
+def item_congresso(c, r):
     ano, autores = esc(str(r.get("ano", ""))), r.get("autores", [])
     doi = (r.get("doi") or "").strip()
     d = f' <a href="https://doi.org/{esc(doi)}" target="_blank" rel="noopener">DOI {esc(doi)}</a>' if doi else ""
     ponto = "" if autores and autores[-1]["nome"].endswith(".") else "."   # "EVSUKOFF, A. G." já termina em ponto
-    return (f'<li><span class="ano">{ano}</span> <span>{autores_html(g, autores, "; ")}{ponto} {esc(r["titulo"])}. '
+    return (f'<li><span class="ano">{ano}</span> <span>{autores_html(c, autores, "; ")}{ponto} {esc(r["titulo"])}. '
             f'<em>{esc(r.get("evento", ""))}</em>, {ano}.{d}</span></li>')
 
 
-def post_html(g, p, saida):
-    m = g.membro(p.get("autor"))
+def post_html(c, p, saida):
+    m = c.membro(p.get("autor"))
     if not m:
-        print(f'  AVISO: {g.id}: o autor da postagem {p.get("titulo")!r} não está na equipe')
+        print(f'  AVISO: newsletter: o autor da postagem {p.get("titulo")!r} não está na equipe')
     im = p.get("imagem") or {}
     figura = ""
     if im.get("arquivo"):
         src = img(im["arquivo"], "newsletter")
-        wh = (im["largura"], im["altura"]) if im.get("largura") and im.get("altura") else dimensoes(saida / g.id / src)
+        wh = (im["largura"], im["altura"]) if im.get("largura") and im.get("altura") else dimensoes(arquivo_saida(saida, src))
         tam = f' width="{wh[0]}" height="{wh[1]}"' if wh else ""
         figura = (f'<figure class="post-fig"><img src="{esc(src)}"{tam} '
                   f'alt="{esc(im.get("alt", ""))}"><figcaption>{formatar(im.get("credito", ""))}</figcaption></figure>')
@@ -362,7 +436,7 @@ def rodape(geral):
         logo = ""
         if p.get("logo"):
             tam = f' width="{p["largura"]}" height="{p["altura"]}"' if p.get("largura") and p.get("altura") else ""
-            src = p["logo"] if "/" in p["logo"] else f'../comum/img/parceiros/{p["logo"]}'
+            src = img(p["logo"], "parceiros")
             logo = f'<span class="logo"><img src="{esc(src)}" alt="{esc(p.get("alt", ""))}"{tam} loading="lazy"></span>'
         nome = f'<span class="nome">{esc(p.get("nome", ""))} – <strong>{esc(p.get("sigla", ""))}</strong></span>'
         if p.get("url"):
@@ -394,62 +468,110 @@ def vazio(tag="p"):
     return f'<{tag} class="vazio">{esc(EM_DESENVOLVIMENTO)}</{tag}>'
 
 
-def pagina_geral(geral, grupos):
-    """Sobre nós (geral): texto de abertura e um cartão por grupo."""
-    cartoes = "".join(f'''
+def pagina_sobre(c, saida):
+    """Sobre nós: texto de abertura e um cartão por linha de pesquisa (com a imagem e o link para a linha)."""
+    cartoes = []
+    for l in c.linhas:
+        capa = ""
+        if l.get("imagem"):
+            src = img(l["imagem"], "linhas")
+            capa = f'<img class="capa" src="{esc(src)}"{tamanho(saida, src)} alt="" loading="lazy">'
+        resumo = formatar(l["resumo"]) if (l.get("resumo") or "").strip() else vazio("span")
+        cartoes.append(f'''
     <article class="grupo-card">
-      <h3>{esc(g.nome)}</h3>
-      <p>{formatar(g.resumo) if g.resumo.strip() else vazio("span")}</p>
-      <div class="links">{link_aba("Conhecer o grupo", g.id, classe="pill primaria")}{link_aba("Equipe", g.id, "equipe")}{link_aba("Newsletter", g.id, "newsletter")}</div>
-    </article>''' for g in grupos)
+      {capa}
+      <h3>{esc(l["nome"])}</h3>
+      <p>{resumo}</p>
+      <div class="links">{link_aba("Conhecer a linha", "linhas", lid(l), "pill primaria")}</div>
+    </article>''')
+    grade = f'<div class="grade-grupos">{"".join(cartoes)}\n  </div>' if cartoes else vazio()
     return f'''<section id="sobre">
   <h2>Sobre nós</h2>
-  {paragrafos(geral.get("sobre", []))}
+  {paragrafos(c.geral.get("sobre") or [])}
 </section>
-<section id="grupos">
-  <h3 class="grupo">Grupos de pesquisa</h3>
-  <div class="grade-grupos">{cartoes}
+<section id="linhas">
+  <h3 class="grupo">Linhas de pesquisa</h3>
+  {grade}
+</section>'''
+
+
+def pagina_linhas(c, saida):
+    """Linhas de pesquisa: carrossel de imagens que troca sozinho; clicar na imagem mostra a descrição e as áreas de
+    atuação da linha. Sem JavaScript, as imagens e as descrições aparecem uma embaixo da outra."""
+    if not c.linhas:
+        return f'<section id="linhas">\n  <h2>Linhas de pesquisa</h2>\n  {vazio()}\n</section>'
+    slides, botoes, detalhes = [], [], []
+    for i, l in enumerate(c.linhas):
+        k, nome = esc(lid(l)), esc(l["nome"])
+        imagem = ""
+        if l.get("imagem"):
+            src = img(l["imagem"], "linhas")
+            lento = ' loading="lazy"' if i else ""
+            imagem = f'<img src="{esc(src)}"{tamanho(saida, src)} alt="{esc(l.get("alt", ""))}"{lento}>'
+        resumo = formatar(l.get("resumo") or "")
+        slides.append(f'''
+      <li class="slide" data-linha="{k}">
+        <button type="button" class="slide-botao" aria-controls="det-{k}" aria-expanded="false">
+          {imagem}
+          <span class="legenda"><strong>{nome}</strong><span class="resumo-linha">{resumo}</span>
+            <span class="ver">Ver descrição e áreas de atuação</span></span>
+        </button>
+      </li>''')
+        botoes.append(f'<button type="button" data-linha="{k}" aria-pressed="false">{nome}</button>')
+        areas = "".join(info_card(x["titulo"], x.get("texto", "")) for x in l.get("areas") or [] if x.get("titulo"))
+        grade = f'<div class="grade-info">{areas}</div>' if areas else vazio()
+        credito = f'<p class="credito">{formatar(l["credito"])}</p>' if l.get("credito") else ""
+        detalhes.append(f'''
+  <article class="linha-det" id="det-{k}" data-linha="{k}">
+    <h3>{nome}</h3>
+    {paragrafos(l.get("descricao") or []) or vazio()}
+    <h4 class="subgrupo">Áreas de atuação</h4>
+    {grade}
+    {credito}
+  </article>''')
+    return f'''<section id="linhas">
+  <h2>Linhas de pesquisa</h2>
+  <div class="carrossel" id="carrossel" aria-roledescription="carrossel" aria-label="Linhas de pesquisa">
+    <ul class="slides">{"".join(slides)}
+    </ul>
+    <button type="button" class="seta ant" aria-label="Linha anterior">{ICO_ANTERIOR}</button>
+    <button type="button" class="seta prox" aria-label="Próxima linha">{ICO_PROXIMA}</button>
+    <button type="button" class="pausa" aria-pressed="false" aria-label="Pausar a troca automática"
+      title="Pausar a troca automática">{ICO_PAUSA}{ICO_PLAY}</button>
+  </div>
+  <div class="pontos" aria-label="Escolher a linha de pesquisa">{"".join(botoes)}</div>
+  <div class="detalhes">{"".join(detalhes)}
   </div>
 </section>'''
 
 
-def pagina_grupo(g, saida):
-    """Sobre o grupo: descrição, áreas de atuação e produção bibliográfica. Parte sem conteúdo mostra "Em desenvolvimento."
-    Na produção, só aparecem os tipos que têm trabalhos."""
-    producao = []
-    if g.artigos:
-        producao.append('<h3 class="grupo">Artigos em periódicos</h3>' + "".join(card_trabalho(g, a, saida) for a in g.artigos))
-    if g.revisao:
-        producao.append('<h3 class="grupo">Artigos sob revisão de pares</h3>'
-                        + "".join(card_trabalho(g, a, saida) for a in g.revisao))
-    if g.completos or g.resumos:
+def pagina_producoes(c, saida):
+    """Produções bibliográficas: artigos em periódicos, artigos sob revisão e trabalhos em congressos (completos e
+    resumos). Só aparecem os tipos que têm trabalhos; sem nenhum, "Em desenvolvimento."."""
+    partes = []   # (âncora, rótulo no menu da página, html)
+    if c.artigos:
+        partes.append(("artigos", "Artigos em periódicos", '<h3 class="grupo">Artigos em periódicos</h3>'
+                       + "".join(card_trabalho(c, a, saida) for a in c.artigos)))
+    if c.revisao:
+        partes.append(("revisao", "Artigos sob revisão", '<h3 class="grupo">Artigos sob revisão de pares</h3>'
+                       + "".join(card_trabalho(c, a, saida) for a in c.revisao)))
+    if c.completos or c.resumos:
         bloco = '<h3 class="grupo">Trabalhos em congressos</h3>'
-        if g.completos:
-            rot = "Trabalho completo" if len(g.completos) == 1 else "Trabalhos completos"
-            bloco += f'<h4 class="subgrupo">{rot}</h4>' + "".join(card_trabalho(g, a, saida) for a in g.completos)
-        if g.resumos:
+        if c.completos:
+            rot = "Trabalho completo" if len(c.completos) == 1 else "Trabalhos completos"
+            bloco += f'<h4 class="subgrupo">{rot}</h4>' + "".join(card_trabalho(c, a, saida) for a in c.completos)
+        if c.resumos:
             bloco += ('<h4 class="subgrupo">Resumos apresentados</h4><ul class="congressos">'
-                      + "".join(item_congresso(g, r) for r in g.resumos) + "</ul>")
-        producao.append(bloco)
-    nav = ('<nav class="sub" aria-label="Seções"><a href="#atuacao">Áreas de atuação</a>'
-           '<a href="#producao">Produção bibliográfica</a></nav>')
-    cartoes = "".join(info_card(x["titulo"], x.get("texto", "")) for x in g.expertise)
-    atuacao = f'''<section id="atuacao">
-  <h3 class="grupo">Áreas de atuação</h3>
-  {f'<div class="grade-info">{cartoes}</div>' if cartoes else vazio()}
+                      + "".join(item_congresso(c, r) for r in c.resumos) + "</ul>")
+        partes.append(("congressos", "Trabalhos em congressos", bloco))
+    menu = ""
+    if len(partes) > 1:
+        menu = ('<nav class="sub" aria-label="Seções">' + "".join(f'<a href="#{k}">{esc(r)}</a>' for k, r, _ in partes)
+                + "</nav>\n")
+    corpo = "".join(f'\n  <section id="{k}">{h}</section>' for k, _, h in partes) or vazio()
+    return f'''{menu}<section id="producoes">
+  <h2>Produções bibliográficas</h2>{corpo}
 </section>'''
-    prod = f'''<section id="producao">
-  <h2>Produção bibliográfica</h2>
-  {"".join(producao) or vazio()}
-</section>'''
-    descricao = paragrafos(g.descricao) or vazio()
-    return f'''{nav}
-<section id="sobre">
-  <h2>{esc(g.nome)}</h2>
-  {descricao}
-</section>
-{atuacao}
-{prod}'''
 
 
 def pagina_equipe(g):
@@ -482,6 +604,70 @@ def pagina_newsletter(g, saida):
 </div>'''
 
 
+def periodo(p):
+    """2024 – atual (sem ano de fim), 2020 – 2022 ou 2012 (início e fim no mesmo ano)."""
+    ini, fim = p.get("inicio"), p.get("fim")
+    if fim in (None, ""):
+        return f"{ini} – atual"
+    return str(ini) if fim == ini else f"{ini} – {fim}"
+
+
+def pagina_projetos(c):
+    """Projetos: em andamento (sem ano de fim) e concluídos, do mais novo para o mais antigo, com filtro por tipo."""
+    if not c.projetos:
+        return f'<section id="projetos">\n  <h2>Projetos</h2>\n  {vazio()}\n</section>'
+
+    def ordem(p):
+        ini = p.get("inicio") if isinstance(p.get("inicio"), int) else 0
+        fim = p.get("fim") if isinstance(p.get("fim"), int) else 9999
+        return -ini, -fim
+
+    def item(p):
+        tipo = (p.get("tipo") or "").strip()
+        tag = f' <span class="tag">{esc(tipo)}</span>' if tipo else ""
+        desc = (p.get("descricao") or "").strip()
+        detalhe = f'<details class="resumo"><summary>Descrição</summary><p>{esc(desc)}</p></details>' if desc else ""
+        return f'''
+      <li class="projeto" data-tipo="{esc(tipo)}">
+        <span class="periodo">{esc(periodo(p))}</span>
+        <div class="proj-corpo">
+          <h4>{esc(p["titulo"])}</h4>{tag}
+          {detalhe}
+        </div>
+      </li>'''
+
+    todos = sorted(c.projetos, key=ordem)
+    grupos = [("Em andamento", [p for p in todos if p.get("fim") in (None, "")]),
+              ("Concluídos", [p for p in todos if p.get("fim") not in (None, "")])]
+    blocos = "".join(f'''
+  <section class="bloco-projetos">
+    <h3 class="grupo">{rot} <span class="qtd">{len(ps)}</span></h3>
+    <ul class="projetos">{"".join(item(p) for p in ps)}
+    </ul>
+  </section>''' for rot, ps in grupos if ps)
+    tipos = Counter((p.get("tipo") or "").strip() for p in todos)
+    tipos.pop("", None)
+    nomes = [t for t in TIPOS_PROJETO if t in tipos] + sorted(t for t in tipos if t not in TIPOS_PROJETO)
+    filtros = ""
+    if len(nomes) > 1:
+        bts = [f'<button type="button" data-tipo="" aria-pressed="true">Todos <span class="qtd">{len(todos)}</span></button>']
+        bts += [f'<button type="button" data-tipo="{esc(t)}" aria-pressed="false">{esc(t)} <span class="qtd">{tipos[t]}</span>'
+                '</button>' for t in nomes]
+        filtros = f'\n  <div class="filtros" role="group" aria-label="Filtrar por tipo" hidden>{"".join(bts)}</div>'
+    return f'''<section id="projetos">
+  <h2>Projetos</h2>{filtros}{blocos}
+</section>'''
+
+
+def pagina_dados(c, saida):
+    """Dados: conjuntos de dados abertos, cada um com repositório, licença, DOI, autores e descrição."""
+    cartoes = "".join(card_conjunto(c, d, saida) for d in c.conjuntos) or vazio()
+    return f'''<section id="dados">
+  <h2>Dados</h2>
+  {cartoes}
+</section>'''
+
+
 def pagina_login(geral, completo):
     """Login: o cartão Dados Rocha Digital leva ao endereço login_dados de geral.json (a plataforma do LAMCE), nas duas
     versões. Sem esse endereço, no site completo, o cartão abre o login das abas restritas (login/login.js); essas abas
@@ -508,27 +694,141 @@ def cartao_autor(g):
 
 
 SCRIPT_PAGINA = """<script>
-  // link direto (index.html?aba=...&secao=<id> na página principal): salta para a seção depois de carregar tudo,
-  // sem restaurar a rolagem de visitas anteriores
+  // link direto para uma seção (index.html?aba=...&secao=<id> na página principal): salta para ela depois de carregar
+  // tudo, sem restaurar a rolagem de visitas anteriores; na aba Linhas de pesquisa, o id da linha abre a linha
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
-  window.addEventListener("load", () => {
-    const alvo = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  function irPara(id, suave) {
+    if (!id) return;
+    if (typeof window.irParaLinha === "function" && window.irParaLinha(id)) return;
+    const alvo = document.getElementById(id);
     if (!alvo) return;
-    document.documentElement.style.scrollBehavior = "auto";   // salto direto, sem animar a página inteira
+    if (!suave) document.documentElement.style.scrollBehavior = "auto";   // salto direto, sem animar a página inteira
     alvo.scrollIntoView({ block: "start" });
     document.documentElement.style.scrollBehavior = "";
+  }
+  window.addEventListener("load", () => {
+    try { irPara(decodeURIComponent(location.hash.slice(1)), false); } catch (e) { /* endereço malformado */ }
   });
-  // links para outras abas (data-ir="grupo/página") e o login dos dados (data-login): dentro do site, a página
-  // principal faz a troca sem recarregar
+  // com a página já aberta, a página principal pede a seção por mensagem
+  addEventListener("message", (e) => {
+    const d = e.data;
+    if (e.source === window.parent && d && d.tipo === "ia-lamce-secao") irPara(String(d.secao), true);
+  });
+  // links para outras abas (data-ir="aba" e, opcional, data-secao) e o login dos dados (data-login): dentro do site, a
+  // página principal faz a troca sem recarregar
   document.addEventListener("click", (e) => {
     const a = e.target instanceof Element && e.target.closest("a[data-ir], a[data-login]");
     if (!a || window.parent === window) return;
     e.preventDefault();
     if (a.dataset.login) { window.parent.postMessage({ tipo: "ia-lamce-login-dados" }, "*"); return; }
-    const [aba, pagina] = a.dataset.ir.split("/");
-    window.parent.postMessage({ tipo: "ia-lamce-abrir", aba, pagina: pagina || null }, "*");
+    window.parent.postMessage({ tipo: "ia-lamce-abrir", aba: a.dataset.ir, secao: a.dataset.secao || null }, "*");
   });
 </script>"""
+
+LINHAS_JS = """<script>
+  // Linhas de pesquisa: o carrossel troca de imagem sozinho a cada 7 s (para com o mouse ou o foco nele, com o botão de
+  // pausa e para quem pediu menos movimento ao sistema). Clicar na imagem mostra a descrição e as áreas de atuação da
+  // linha e pausa a troca; com a descrição aberta, as setas e os botões trocam também a descrição.
+  (function () {
+    const car = document.getElementById("carrossel");
+    if (!car) return;
+    const slides = [...car.querySelectorAll(".slide")];
+    const botoes = [...document.querySelectorAll(".pontos button")];
+    const detalhes = [...document.querySelectorAll(".linha-det")];
+    const btnPausa = car.querySelector(".pausa");
+    const ESPERA = 7000;
+    const calmo = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+    let atual = 0, aberta = -1, pausado = calmo, sobre = false, relogio = null;
+    car.classList.add("pronto");
+    document.querySelector(".pontos").classList.add("pronto");
+    document.querySelector(".detalhes").classList.add("pronto");
+    if (slides.length < 2) car.classList.add("unica");
+
+    function abrir(i, rolar) {
+      aberta = i;
+      detalhes.forEach((d, k) => d.classList.toggle("aberta", k === i));
+      slides.forEach((s, k) => s.querySelector("button").setAttribute("aria-expanded", String(k === i)));
+      if (rolar && detalhes[i]) detalhes[i].scrollIntoView({ behavior: calmo ? "auto" : "smooth", block: "nearest" });
+    }
+    function mostrar(i) {
+      atual = (i + slides.length) % slides.length;
+      slides.forEach((s, k) => {
+        const ativo = k === atual;
+        s.classList.toggle("ativo", ativo);
+        s.setAttribute("aria-hidden", String(!ativo));
+        s.querySelector("button").tabIndex = ativo ? 0 : -1;
+      });
+      botoes.forEach((b, k) => { b.classList.toggle("ativo", k === atual); b.setAttribute("aria-pressed", String(k === atual)); });
+      if (aberta >= 0) abrir(atual, false);
+    }
+    function agendar() {
+      clearTimeout(relogio);
+      if (!pausado && !sobre && slides.length > 1) relogio = setTimeout(() => { mostrar(atual + 1); agendar(); }, ESPERA);
+    }
+    function pausar(v) {
+      pausado = v;
+      const rotulo = v ? "Retomar a troca automática" : "Pausar a troca automática";
+      btnPausa.setAttribute("aria-pressed", String(v));
+      btnPausa.setAttribute("aria-label", rotulo);
+      btnPausa.title = rotulo;
+      agendar();
+    }
+    slides.forEach((s, k) => s.querySelector("button").addEventListener("click", () => { mostrar(k); abrir(k, true); pausar(true); }));
+    botoes.forEach((b, k) => b.addEventListener("click", () => { mostrar(k); agendar(); }));
+    car.querySelector(".ant").addEventListener("click", () => { mostrar(atual - 1); agendar(); });
+    car.querySelector(".prox").addEventListener("click", () => { mostrar(atual + 1); agendar(); });
+    btnPausa.addEventListener("click", () => pausar(!pausado));
+    car.addEventListener("mouseenter", () => { sobre = true; agendar(); });
+    car.addEventListener("mouseleave", () => { sobre = false; agendar(); });
+    car.addEventListener("focusin", () => { sobre = true; agendar(); });
+    car.addEventListener("focusout", (e) => { if (!car.contains(e.relatedTarget)) { sobre = false; agendar(); } });
+    car.addEventListener("keydown", (e) => {   // setas do teclado trocam a imagem
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      mostrar(atual + (e.key === "ArrowRight" ? 1 : -1));
+      car.querySelector(".slide.ativo button").focus();
+    });
+    let x0 = null;   // deslizar o dedo troca a imagem
+    car.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+    car.addEventListener("touchend", (e) => {
+      if (x0 === null) return;
+      const dx = e.changedTouches[0].clientX - x0;
+      x0 = null;
+      if (Math.abs(dx) > 40) { mostrar(atual + (dx < 0 ? 1 : -1)); agendar(); }
+    }, { passive: true });
+    document.addEventListener("visibilitychange", () => { if (document.hidden) clearTimeout(relogio); else agendar(); });
+    // link direto para uma linha (?aba=linhas&secao=<id>): mostra a imagem e abre a descrição
+    window.irParaLinha = (id) => {
+      const k = slides.findIndex((s) => s.dataset.linha === id);
+      if (k < 0) return false;
+      mostrar(k); abrir(k, true); pausar(true);
+      return true;
+    };
+    mostrar(0);
+    pausar(pausado);
+  })();
+</script>
+"""
+
+PROJETOS_JS = """<script>
+  // Projetos: os botões filtram por tipo (a contagem de cada grupo acompanha; grupo sem projeto visível some)
+  (function () {
+    const caixa = document.querySelector(".filtros");
+    if (!caixa) return;
+    caixa.hidden = false;
+    const botoes = [...caixa.querySelectorAll("button")];
+    botoes.forEach((b) => b.addEventListener("click", () => {
+      const tipo = b.dataset.tipo;
+      botoes.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      document.querySelectorAll(".projeto").forEach((li) => { li.hidden = !!tipo && li.dataset.tipo !== tipo; });
+      document.querySelectorAll(".bloco-projetos").forEach((s) => {
+        const n = s.querySelectorAll(".projeto:not([hidden])").length;
+        s.hidden = !n;
+        s.querySelector("h3 .qtd").textContent = n;
+      });
+    }));
+  })();
+</script>
+"""
 
 
 def pagina(geral, titulo, corpo, css_v, scripts=""):
@@ -635,15 +935,6 @@ SHELL_CSS = """  html, body { margin: 0; height: 100%; font-family: "Source Sans
     cursor: pointer; color: var(--text); border-bottom: 3px solid transparent; white-space: nowrap; }
   nav.abas button:hover { color: var(--accent); }
   nav.abas button.ativa { color: var(--accent); border-bottom-color: var(--accent); }
-  /* sub-abas do grupo aberto: Sobre o grupo, Equipe e Newsletter */
-  nav.subabas { flex: none; display: flex; gap: 8px; padding: 8px 22px; background: var(--soft); border-bottom: 1px solid var(--line);
-    overflow-x: auto; scrollbar-width: none; }
-  nav.subabas::-webkit-scrollbar { display: none; }
-  nav.subabas[hidden] { display: none; }
-  nav.subabas button { flex: none; font: inherit; font-size: .92rem; padding: 4px 14px; border: 1px solid var(--line);
-    border-radius: 999px; background: var(--surface); color: var(--text); cursor: pointer; white-space: nowrap; }
-  nav.subabas button:hover { border-color: var(--accent); color: var(--accent); }
-  nav.subabas button.ativa { background: var(--accent-fundo); border-color: var(--accent-fundo); color: #fff; }
   .conta { grid-area: conta; align-self: center; padding-bottom: 4px; display: flex; align-items: center; gap: 8px; }
   .conta a, .conta button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px;
     background: var(--surface); color: var(--text); font: inherit; font-size: .95rem; padding: 6px 14px; cursor: pointer;
@@ -659,6 +950,12 @@ SHELL_CSS = """  html, body { margin: 0; height: 100%; font-family: "Source Sans
   /* páginas inativas ficam invisíveis mas com o tamanho da janela, para os gráficos acompanharem o redimensionamento */
   main iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; visibility: hidden; }
   main iframe.ativa { visibility: visible; }
+  /* as abas não cabem lado a lado: a linha rola para o lado, e as bordas esmaecidas mostram que há mais */
+  @media (max-width: 1180px) {
+    nav.abas { -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+      mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); }
+    nav.abas button { padding: 8px 11px 10px; }
+  }
   @media (max-width: 640px) {
     header { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "titulo conta" "abas abas"; column-gap: 8px;
       padding: 8px 10px 0; }
@@ -668,15 +965,10 @@ SHELL_CSS = """  html, body { margin: 0; height: 100%; font-family: "Source Sans
     .conta a, .conta button { font-size: .88rem; padding: 4px 11px; }
     .conta button.tema { padding: 4px 8px; }
     nav.abas button { font-size: .95rem; padding: 7px 10px 9px; }
-    /* as abas não cabem lado a lado: a linha rola para o lado, e as bordas esmaecidas mostram que há mais */
-    nav.abas { -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
-      mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); }
-    nav.subabas { padding: 7px 10px; gap: 6px; }
-    nav.subabas button { font-size: .88rem; padding: 3px 12px; }
   }
 """
 
-SHELL_CSS_LOGIN = """  /* sem login: Sobre nós e os grupos; com login: só as abas restritas */
+SHELL_CSS_LOGIN = """  /* sem login: as abas públicas; com login: só as abas restritas */
   body:not(.logado) nav.abas button.restrita, body.logado nav.abas button.publica { display: none; }
   dialog { border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px; width: min(360px, calc(100vw - 32px));
     box-sizing: border-box; box-shadow: 0 18px 48px rgba(0, 0, 0, .22); color: var(--text); background: var(--surface); }
@@ -710,85 +1002,88 @@ DIALOGO_LOGIN = """<dialog id="dlg-login" aria-labelledby="dlg-titulo">
 """
 
 SHELL_JS = """  // Cada página é um HTML estático independente, aberto num iframe (funciona com duplo clique, sem servidor).
-  // Links diretos: ?aba=<grupo>&pagina=equipe (ou newsletter)&secao=<id da seção>  ·  ?aba=sobre  ·  ?aba=login
+  // Links diretos: ?aba=<aba> (sobre, linhas, equipe, producoes, projetos, dados, newsletter ou login) e, opcional,
+  // &secao=<id> (uma seção da página; na aba linhas, o id da linha de pesquisa)
   // Gerado por gerador/site_gerar.py (não edite aqui: mude o conteúdo e gere de novo).
   const NOMES = @@NOMES@@;          // aba -> nome
-  const GRUPOS = @@GRUPOS@@;        // abas que são grupos
-  const PAGINAS = @@PAGINAS@@;      // sub-aba -> [arquivo, rótulo]
+  const PUBLICAS = @@PUBLICAS@@;    // abas sem login (cada uma em <aba>/index.html)
   const RESTRITAS = @@RESTRITAS@@;  // abas que pedem login -> página
   const EXTRAS = @@EXTRAS@@;        // abas que recebem os demais parâmetros do endereço -> valores padrão
-  const LEGADO = { equipe: ["rocha_digital", "equipe"], newsletter: ["rocha_digital", "newsletter"] };   // links antigos
   const VERSAO = "@@VERSAO@@";   // muda quando o conteúdo muda, para o navegador não usar páginas antigas do cache
+  // links antigos, de quando havia uma aba por grupo (?aba=<grupo>&pagina=equipe, newsletter ou sobre): grupo -> linha
+  const GRUPOS_ANTIGOS = { rocha_digital: "rocha_digital", sismica: "geofisica", modelagem_ambiental: "modelagem_ambiental" };
   const q = new URLSearchParams(location.search);
   const extras = new URLSearchParams(q);
   ["aba", "pagina", "secao", "login"].forEach((k) => extras.delete(k));   // ficam só os do visualizador
-  const subabas = document.getElementById("subabas");
   const btnLogin = document.getElementById("btn-login");
-  const ultima = {};   // última sub-aba aberta em cada grupo
   let atual = null;
 
-  function caminho(aba, pag) {
-    if (aba === "sobre") return "sobre/index.html";
-    if (aba === "login") return "login/index.html";
-    if (GRUPOS.includes(aba)) return aba + "/" + PAGINAS[pag][0];
+  function legado(aba, pag, secao) {   // [aba, seção] de um link antigo; os links novos passam como estão
+    if (aba in GRUPOS_ANTIGOS) {
+      if (pag === "equipe" || pag === "newsletter") return [pag, secao || null];
+      if (secao && secao !== "sobre" && secao !== "atuacao") return ["producoes", secao === "producao" ? null : secao];
+      return ["linhas", GRUPOS_ANTIGOS[aba]];
+    }
+    if (aba === "sobre" && secao && !["sobre", "linhas", "grupos", "parceiros"].includes(secao))
+      return ["producoes", secao];   // links de quando o site era só do Rocha Digital
+    return [aba, secao || null];
+  }
+  function caminho(aba) {
+    if (PUBLICAS.includes(aba) || aba === "login") return aba + "/index.html";
     return RESTRITAS[aba];
   }
-  function srcDe(aba, pag, secao) {
+  function srcDe(aba, secao) {
     const p = new URLSearchParams();
     if (aba in EXTRAS) (extras.toString() ? extras : new URLSearchParams(EXTRAS[aba])).forEach((v, k) => p.set(k, v));
     p.set("v", VERSAO);
     if (!(aba in RESTRITAS)) p.set("tema", temaAtual());   // a página já abre no modo certo
-    return caminho(aba, pag) + "?" + p.toString() + (secao ? "#" + encodeURIComponent(secao) : "");
+    return caminho(aba) + "?" + p.toString() + (secao ? "#" + encodeURIComponent(secao) : "");
   }
-  function quadro(aba, pag) {   // o iframe da página (criado só quando ela abre pela primeira vez)
-    const id = "q-" + aba + (pag ? "-" + pag : "");
+  function quadro(aba) {   // o iframe da página (criado só quando ela abre pela primeira vez)
+    const id = "q-" + aba;
     let f = document.getElementById(id);
     if (!f) {
       f = document.createElement("iframe");
       f.id = id;
-      f.title = NOMES[aba] + (pag ? ": " + PAGINAS[pag][1] : "");
+      f.title = NOMES[aba];
       f.addEventListener("load", () => enviarTema(f));   // e confere o modo a cada carregamento
       document.querySelector("main").append(f);
     }
     return f;
   }
 
-  function abrir(aba, pag, secao) {
+  function abrir(aba, secao) {
     const ok = logado();
-    if (LEGADO[aba]) [aba, pag] = LEGADO[aba];
     if (!(aba in NOMES)) aba = ok ? INICIO_LOGADO : "sobre";
     if ((aba in RESTRITAS) !== ok) {                 // aba do outro modo
       if (!ok) { pendente = aba; pedirLogin(); }     // aba restrita sem login: pede o login e abre depois
       aba = ok ? INICIO_LOGADO : "sobre";
+      secao = null;
     }
-    pag = GRUPOS.includes(aba) ? (pag in PAGINAS ? pag : ultima[aba] || "sobre") : null;
-    if (pag) ultima[aba] = pag;
     atual = aba;
     mostrarConta(ok);
-    const f = quadro(aba, pag);
-    if (!f.dataset.carregado) { f.setAttribute("src", srcDe(aba, pag, secao)); f.dataset.carregado = "1"; }
+    const f = quadro(aba);
+    if (!f.dataset.carregado) { f.setAttribute("src", srcDe(aba, secao)); f.dataset.carregado = "1"; }
+    else if (secao) f.contentWindow.postMessage({ tipo: "ia-lamce-secao", secao }, "*");   // página já aberta
     document.querySelectorAll("main iframe").forEach((x) => x.classList.toggle("ativa", x === f));
     document.querySelectorAll("nav.abas button").forEach((b) => {
       b.classList.toggle("ativa", b.dataset.aba === aba);
       if (b.dataset.aba === aba) b.scrollIntoView({ block: "nearest", inline: "nearest" });
     });
     btnLogin.classList.toggle("ativa", aba === "login");
-    subabas.hidden = !pag;
-    subabas.querySelectorAll("button").forEach((b) => b.classList.toggle("ativa", b.dataset.pagina === pag));
     const busca = extras.toString();
-    history.replaceState(null, "", location.pathname + (busca ? "?" + busca : "") + "#" + aba + (pag ? "/" + pag : ""));
+    history.replaceState(null, "", location.pathname + (busca ? "?" + busca : "") + "#" + aba);
   }
 
   document.querySelectorAll("nav.abas button").forEach((b) => b.onclick = () => abrir(b.dataset.aba));
-  subabas.querySelectorAll("button").forEach((b) => b.onclick = () => abrir(atual, b.dataset.pagina));
-  document.getElementById("inicio").onclick = (e) => { e.preventDefault(); abrir(logado() ? INICIO_LOGADO : "sobre", "sobre"); };
+  document.getElementById("inicio").onclick = (e) => { e.preventDefault(); abrir(logado() ? INICIO_LOGADO : "sobre"); };
   btnLogin.onclick = () => abrir("login");
   // as páginas pedem para trocar de aba (links com data-ir) ou para abrir o login dos dados; só vale para mensagens
   // das nossas páginas
   addEventListener("message", (e) => {
     const d = e.data;
     if (!d || ![...document.querySelectorAll("main iframe")].some((f) => f.contentWindow === e.source)) return;
-    if (d.tipo === "ia-lamce-abrir") abrir(String(d.aba), d.pagina ? String(d.pagina) : null);
+    if (d.tipo === "ia-lamce-abrir") abrir(String(d.aba), d.secao ? String(d.secao) : null);
     else if (d.tipo === "ia-lamce-login-dados") entrarDados();
   });
 """
@@ -804,8 +1099,8 @@ SHELL_JS_PUBLICO = """  // versão pública: sem abas restritas; o cartão "Dado
 """
 
 SHELL_JS_LOGIN = """  // Login dos dados (abas restritas). Quem confere usuário e senha é login/login.js (window.IA_LAMCE_LOGIN), um
-  // arquivo à parte que pode ser trocado pelo login de um servidor; aqui fica só a tela: sem login aparecem Sobre nós
-  // e os grupos; com login, só as abas restritas. Se login.js faltar, der erro ou não responder, o resto do site
+  // arquivo à parte que pode ser trocado pelo login de um servidor; aqui fica só a tela: sem login aparecem as abas
+  // públicas; com login, só as abas restritas. Se login.js faltar, der erro ou não responder, o resto do site
   // funciona igual, só sem as abas restritas.
   const LOGIN = window.IA_LAMCE_LOGIN || null;
   const INICIO_LOGADO = Object.keys(RESTRITAS)[0];
@@ -889,18 +1184,16 @@ SHELL_JS_LOGIN = """  // Login dos dados (abas restritas). Quem confere usuário
   };
 """
 
-SHELL_JS_INICIO = """  // endereço #grupo/página (o mesmo que o site escreve ao trocar de aba)
+SHELL_JS_INICIO = """  // endereço #aba (o mesmo que o site escreve ao trocar de aba; #grupo/página vem de links antigos)
   function lerHash() {
     try {
       const [aba, pag] = decodeURIComponent(location.hash.slice(1)).split("/");
-      return [aba || "sobre", pag || null, null];
-    } catch (e) { return ["sobre", null, null]; }   // endereço malformado
+      return legado(aba || "sobre", pag || null, null);
+    } catch (e) { return ["sobre", null]; }   // endereço malformado
   }
   addEventListener("hashchange", () => abrir(...lerHash()));   // #... trocado à mão, com a página aberta
-  // aba inicial: a do link direto (?aba=...) ou a do endereço (#grupo/página); sem nada, Sobre nós
-  let ini = q.get("aba") ? [q.get("aba"), q.get("pagina"), q.get("secao")] : lerHash();
-  if (ini[0] === "sobre" && ini[2] && !["sobre", "grupos", "parceiros"].includes(ini[2]) && GRUPOS.includes("rocha_digital"))
-    ini = ["rocha_digital", "sobre", ini[2]];   // links antigos, de quando o site era só do Rocha Digital
+  // aba inicial: a do link direto (?aba=...&secao=...) ou a do endereço (#aba); sem nada, Sobre nós
+  const ini = q.get("aba") ? legado(q.get("aba"), q.get("pagina"), q.get("secao")) : lerHash();
   iniciarLogin().then(() => {   // o login diz antes se já há sessão aberta
     abrir(...ini);
     if (q.get("login") === "dados") entrarDados();   // cartão "Dados Rocha Digital" aberto fora do site
@@ -972,15 +1265,13 @@ def escrever_login(saida, acessos):
     return "login/login.js"
 
 
-def shell(geral, grupos, versao, completo=None):
-    """index.html: título, abas (Sobre nós + grupos), sub-abas do grupo, login e os iframes das páginas."""
+def shell(geral, versao, completo=None):
+    """index.html: título, abas (as públicas e, no site completo, as restritas), login e os iframes das páginas."""
     restritas = (completo or {}).get("restritas", {})
     titulo = geral.get("titulo", "IA-LAMCE")
-    abas = ['<button class="publica" data-aba="sobre">Sobre nós</button>']
-    abas += [f'<button class="publica" data-aba="{g.id}">{esc(g.nome)}</button>' for g in grupos]
-    abas += [f'<button class="restrita" data-aba="{k}">{esc(r)}</button>' for k, (r, _) in restritas.items()]
     rotulo = {"newsletter": "<em>Newsletter</em>"}
-    subabas = "".join(f'<button data-pagina="{k}">{rotulo.get(k, esc(r))}</button>' for k, (_, r) in PAGINAS.items())
+    abas = [f'<button class="publica" data-aba="{k}">{rotulo.get(k, esc(r))}</button>' for k, r in ABAS.items()]
+    abas += [f'<button class="restrita" data-aba="{k}">{esc(r)}</button>' for k, (r, _) in restritas.items()]
     if completo:
         conta = (f'<button id="btn-login" type="button">{ICO_PESSOA}Login</button>\n'
                  f'    <button id="btn-sair" type="button" hidden>{ICO_SAIR}Sair</button>')
@@ -988,11 +1279,9 @@ def shell(geral, grupos, versao, completo=None):
     else:
         conta = f'<button id="btn-login" type="button">{ICO_PESSOA}Login</button>'
         css, dialogo, js_modo = SHELL_CSS, "", SHELL_JS_PUBLICO
-    nomes = {"sobre": "Sobre nós", "login": "Login", **{g.id: g.nome for g in grupos},
-             **{k: r for k, (r, _) in restritas.items()}}
+    nomes = {**ABAS, "login": "Login", **{k: r for k, (r, _) in restritas.items()}}
     js = (SHELL_JS.replace("@@NOMES@@", json.dumps(nomes, ensure_ascii=False))
-          .replace("@@GRUPOS@@", json.dumps([g.id for g in grupos]))
-          .replace("@@PAGINAS@@", json.dumps({k: [a, r] for k, (a, r) in PAGINAS.items()}, ensure_ascii=False))
+          .replace("@@PUBLICAS@@", json.dumps(list(ABAS)))
           .replace("@@RESTRITAS@@", json.dumps({k: p for k, (_, p) in restritas.items()}))
           .replace("@@EXTRAS@@", json.dumps((completo or {}).get("extras", {})))
           .replace("@@VERSAO@@", versao))
@@ -1019,9 +1308,6 @@ def shell(geral, grupos, versao, completo=None):
     {conta}
   </div>
 </header>
-<nav class="subabas" id="subabas" aria-label="Páginas do grupo" hidden>
-  {subabas}
-</nav>
 <main></main>
 {dialogo}<script>
 {js}{js_modo}{TEMA_SHELL_JS}{SHELL_JS_INICIO}</script>
@@ -1031,20 +1317,18 @@ def shell(geral, grupos, versao, completo=None):
 
 
 # ---------------- geração ----------------
-def copiar_imagens(imagens, saida, grupos):
-    """imagens/comum/* -> comum/img/*; imagens/<grupo>/* -> <grupo>/img/*. Devolve os caminhos copiados."""
+def copiar_imagens(imagens, saida):
+    """imagens/* -> comum/img/*, com as mesmas pastas. Devolve os caminhos copiados."""
     feitos = set()
-    for origem, destino in [("comum", "comum/img")] + [(g.id, f"{g.id}/img") for g in grupos]:
-        pasta = imagens / origem
-        if not pasta.is_dir():
-            continue
-        for arq in sorted(pasta.rglob("*")):
-            if arq.is_file():
-                rel = f"{destino}/{arq.relative_to(pasta).as_posix()}"
-                (saida / rel).parent.mkdir(parents=True, exist_ok=True)
-                if (saida / rel).resolve() != arq.resolve():
-                    shutil.copy2(arq, saida / rel)
-                feitos.add(rel)
+    if not imagens.is_dir():
+        return feitos
+    for arq in sorted(imagens.rglob("*")):
+        if arq.is_file():
+            rel = f"comum/img/{arq.relative_to(imagens).as_posix()}"
+            (saida / rel).parent.mkdir(parents=True, exist_ok=True)
+            if (saida / rel).resolve() != arq.resolve():
+                shutil.copy2(arq, saida / rel)
+            feitos.add(rel)
     return feitos
 
 
@@ -1067,28 +1351,32 @@ def verificar(saida, paginas):
 def gerar(saida, conteudo=RAIZ / "conteudo", imagens=RAIZ / "imagens", completo=None, problemas=None):
     """Gera o site em saida e devolve os caminhos (relativos a saida) de tudo o que foi gerado ou copiado.
 
-    completo=None: só o conteúdo do repositório (o cartão Dados leva a login_dados). Para o site completo do Rocha
-    Digital, completo é um dict com restritas {aba: (rótulo, página)}, extras {aba: {parâmetro: valor padrão}},
-    links_extra {id do trabalho: [links]} e acessos (hashes do login padrão, que vão para login/login.js; ver
-    escrever_login).
+    completo=None: só o conteúdo do repositório (o cartão Dados leva a login_dados). Para o site completo, completo é um
+    dict com restritas {aba: (rótulo, página)}, extras {aba: {parâmetro: valor padrão}}, links_extra {id do trabalho:
+    [links]} e acessos (hashes do login padrão, que vão para login/login.js; ver escrever_login).
     problemas: lista que recebe os links internos quebrados, em vez de mostrá-los (usado por --verificar)."""
     saida = Path(saida)
-    geral, grupos = carregar(Path(conteudo))
-    for g in grupos:
-        g.links_extra = (completo or {}).get("links_extra", {})
-    feitos = copiar_imagens(Path(imagens), saida, grupos)   # antes das páginas: as dimensões das figuras vêm delas
+    c = Conteudo(conteudo)
+    c.links_extra = (completo or {}).get("links_extra", {})
+    feitos = copiar_imagens(Path(imagens), saida)   # antes das páginas: as dimensões das imagens vêm delas
+    g = c.geral
 
     estilo = TEMA_CSS + CSS
     css_v = hashlib.sha1(estilo.encode("utf-8")).hexdigest()[:8]
-    paginas = {"comum/style.css": estilo,
-               "sobre/index.html": pagina(geral, "Sobre nós", pagina_geral(geral, grupos), css_v),
-               "login/index.html": pagina(geral, "Login", pagina_login(geral, completo), css_v)}
-    for g in grupos:
-        paginas[f"{g.id}/index.html"] = pagina(geral, g.nome, pagina_grupo(g, saida), css_v, cartao_autor(g))
-        paginas[f"{g.id}/equipe.html"] = pagina(geral, f"Equipe · {g.nome}", pagina_equipe(g), css_v)
-        paginas[f"{g.id}/newsletter.html"] = pagina(geral, f"Newsletter · {g.nome}", pagina_newsletter(g, saida), css_v)
+    cartao = cartao_autor(c)   # cartão que aparece sobre o nome dos autores da equipe
+    corpos = {"sobre": (pagina_sobre(c, saida), ""),
+              "linhas": (pagina_linhas(c, saida), LINHAS_JS if c.linhas else ""),
+              "equipe": (pagina_equipe(c), ""),
+              "producoes": (pagina_producoes(c, saida), cartao),
+              "projetos": (pagina_projetos(c), PROJETOS_JS if c.projetos else ""),
+              "dados": (pagina_dados(c, saida), cartao),
+              "newsletter": (pagina_newsletter(c, saida), "")}
+    paginas = {"comum/style.css": estilo}
+    for aba, (corpo, scripts) in corpos.items():
+        paginas[f"{aba}/index.html"] = pagina(g, ABAS[aba], corpo, css_v, scripts)
+    paginas["login/index.html"] = pagina(g, "Login", pagina_login(g, completo), css_v)
     versao = hashlib.sha1("".join(paginas[k] for k in sorted(paginas)).encode("utf-8")).hexdigest()[:10]
-    paginas["index.html"] = shell(geral, grupos, versao, completo)
+    paginas["index.html"] = shell(g, versao, completo)
 
     for rel, texto in paginas.items():
         destino = saida / rel
@@ -1103,8 +1391,7 @@ def gerar(saida, conteudo=RAIZ / "conteudo", imagens=RAIZ / "imagens", completo=
         return feitos
     for f in faltam:
         print("  AVISO: arquivo não encontrado:", f)
-    print(f"site {'completo' if completo else 'só com o conteúdo'} gerado em {saida}: Sobre nós + "
-          f"{', '.join(g.nome for g in grupos)} (versão {versao})")
+    print(f"site {'completo' if completo else 'só com o conteúdo'} gerado em {saida} (versão {versao})")
     return feitos
 
 
@@ -1145,7 +1432,7 @@ h4.subgrupo { font-size: 1rem; font-weight: 600; color: var(--muted); margin: 18
   letter-spacing: .04em; text-transform: uppercase; border-radius: 999px; padding: 3px 12px; }
 .grade-equipe { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
 
-/* sobre nós e sobre o grupo */
+/* sobre nós e linhas de pesquisa */
 .lead { font-size: 1.05rem; margin: 0 0 6px; text-align: justify; hyphens: auto; }
 .lead + .lead { margin-top: 12px; }
 .grade-info { display: flex; flex-wrap: wrap; gap: 14px; }   /* a última linha se estica: sem cartão sobrando */
@@ -1215,7 +1502,7 @@ ul.congressos li > span:last-child { text-align: justify; }
 .post-autor strong { display: block; font-size: 1.02rem; }
 .post-autor .bio { font-size: .86rem; margin: 6px 0 0; text-align: justify; hyphens: auto; }
 
-/* rodapé: faixa na largura toda da página, com os parceiros (CENPES na primeira linha, em destaque) e o LinkedIn */
+/* rodapé: faixa na largura toda da página, com os parceiros (os em destaque na primeira linha) e o LinkedIn */
 .rodape { flex: none; background: var(--rodape); border-top: 1px solid var(--rodape-linha); padding: 30px 28px 36px; text-align: center; }
 .rodape-conteudo { max-width: 1180px; margin: 0 auto; }
 .rodape h2 { font-size: .78rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted);
@@ -1242,7 +1529,7 @@ ul.congressos li > span:last-child { text-align: justify; }
 .redes .pill { font-size: .9rem; padding: 6px 14px; }
 .redes .pill svg { width: 16px; height: 16px; color: var(--linkedin); }
 
-/* sobre nós (geral): cartões dos grupos */
+/* sobre nós: cartões das linhas de pesquisa */
 .grade-grupos { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
 .grupo-card { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line);
   border-top: 4px solid var(--accent); border-radius: 12px; padding: 16px 18px; }
@@ -1252,7 +1539,7 @@ ul.congressos li > span:last-child { text-align: justify; }
 .pill.primaria:hover { background: var(--accent-fundo-hover); border-color: var(--accent-fundo-hover); color: #fff; }
 .vazio { color: var(--muted); font-style: italic; }
 
-/* login: dados e editores do site */
+/* login: cartão dos dados */
 .grade-login { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin-bottom: 8px; }
 .login-card { display: flex; flex-direction: column; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
   padding: 16px 18px; color: inherit; text-decoration: none; transition: border-color .15s, box-shadow .15s; }
@@ -1284,6 +1571,96 @@ ul.congressos li > span:last-child { text-align: justify; }
   .post-titulo { font-size: 1.15rem; }
   .prazos dl { grid-template-columns: 1fr; gap: 0; }
   .prazos dd { margin-bottom: 8px; }
+}
+
+/* sobre nós: imagem no cartão de cada linha de pesquisa */
+.grupo-card .capa { display: block; width: 100%; height: auto; aspect-ratio: 16 / 7; object-fit: cover; border-radius: 8px;
+  margin-bottom: 12px; background: var(--soft); }
+
+/* linhas de pesquisa: carrossel que troca sozinho; clicar na imagem mostra a descrição e as áreas de atuação. Sem
+   JavaScript (sem a classe pronto), as imagens e as descrições ficam uma embaixo da outra. */
+.carrossel { position: relative; }
+.carrossel .slides { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.carrossel .seta, .carrossel .pausa, .pontos { display: none; }
+.slide-botao { display: block; position: relative; width: 100%; aspect-ratio: 16 / 7; padding: 0; border: 0;
+  border-radius: 14px; overflow: hidden; cursor: pointer; background: #2b2f38; font: inherit; color: #fff; text-align: left; }
+.slide-botao img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block;
+  transition: transform .8s ease; }
+.slide-botao:hover img { transform: scale(1.025); }
+.slide-botao:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.legenda { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 4px;
+  padding: 70px 26px 22px; background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .78)); }
+.legenda strong { font-size: 1.7rem; line-height: 1.15; text-shadow: 0 1px 8px rgba(0, 0, 0, .5); }
+.resumo-linha { font-size: 1rem; max-width: 760px; text-shadow: 0 1px 6px rgba(0, 0, 0, .5); }
+.legenda .ver { align-self: flex-start; margin-top: 8px; font-size: .85rem; font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, .75); border-radius: 999px; padding: 3px 12px; transition: background .15s, color .15s; }
+.slide-botao:hover .ver, .slide-botao:focus-visible .ver { background: #fff; color: #222; }
+.carrossel.pronto .slides { display: block; position: relative; aspect-ratio: 16 / 7; border-radius: 14px; overflow: hidden;
+  background: #2b2f38; }
+.carrossel.pronto .slide { position: absolute; inset: 0; opacity: 0; visibility: hidden;
+  transition: opacity .8s ease, visibility 0s linear .8s; }
+.carrossel.pronto .slide.ativo { opacity: 1; visibility: visible; transition: opacity .8s ease; }
+.carrossel.pronto .slide-botao { height: 100%; aspect-ratio: auto; border-radius: 0; }
+.carrossel.pronto .seta, .carrossel.pronto .pausa { display: flex; align-items: center; justify-content: center;
+  position: absolute; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .45); color: #fff; cursor: pointer; padding: 0;
+  transition: background .15s; }
+.carrossel.unica .seta, .carrossel.unica .pausa { display: none; }
+.carrossel .seta:hover, .carrossel .pausa:hover { background: rgba(0, 0, 0, .7); }
+.carrossel .seta:focus-visible, .carrossel .pausa:focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
+.seta { top: 50%; width: 42px; height: 42px; margin-top: -21px; }
+.seta.ant { left: 12px; }
+.seta.prox { right: 12px; }
+.seta svg { width: 22px; height: 22px; }
+.pausa { top: 12px; right: 12px; width: 34px; height: 34px; }
+.pausa svg { width: 16px; height: 16px; }
+.pausa .ico-play, .pausa[aria-pressed="true"] .ico-pausa { display: none; }
+.pausa[aria-pressed="true"] .ico-play { display: block; }
+.pontos.pronto { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 14px 0 4px; }
+.pontos button { font: inherit; font-size: .9rem; padding: 4px 14px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface); color: var(--text); cursor: pointer; }
+.pontos button:hover { border-color: var(--accent); color: var(--accent); }
+.pontos button.ativo { background: var(--accent-fundo); border-color: var(--accent-fundo); color: #fff; }
+.linha-det { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--accent); border-radius: 12px;
+  padding: 18px 22px; margin-top: 16px; scroll-margin-top: 16px; }
+.detalhes.pronto .linha-det:not(.aberta) { display: none; }
+.linha-det h3 { font-size: 1.3rem; margin: 0 0 10px; }
+.linha-det h4.subgrupo { margin-top: 20px; }
+.credito { font-size: .78rem; color: var(--muted); margin: 16px 0 0; }
+
+/* projetos: filtro por tipo e lista em andamento / concluídos */
+.filtros { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; }
+.filtros[hidden] { display: none; }
+.filtros button { font: inherit; font-size: .88rem; padding: 4px 14px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface); color: var(--text); cursor: pointer; }
+.filtros button:hover { border-color: var(--accent); color: var(--accent); }
+.filtros button[aria-pressed="true"] { background: var(--accent-fundo); border-color: var(--accent-fundo); color: #fff; }
+.qtd { font-size: .78em; font-weight: 700; color: var(--muted); margin-left: 2px; }
+.filtros button[aria-pressed="true"] .qtd { color: #fff; opacity: .85; }
+.bloco-projetos[hidden], .projeto[hidden] { display: none; }
+ul.projetos { list-style: none; margin: 0; padding: 0; }
+.projeto { display: flex; gap: 16px; align-items: baseline; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.periodo { flex: none; width: 104px; font-size: .84rem; font-weight: 700; font-variant-numeric: tabular-nums;
+  color: var(--muted); }
+.proj-corpo { flex: 1; min-width: 0; }
+.proj-corpo h4 { display: inline; font-size: 1rem; font-weight: 600; margin: 0 4px 0 0; line-height: 1.35; }
+.proj-corpo .tag { white-space: nowrap; color: var(--muted); vertical-align: 1px; }
+.proj-corpo .resumo { margin-top: 6px; }
+.proj-corpo .resumo summary { font-size: .86rem; color: var(--muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  .carrossel.pronto .slide, .carrossel.pronto .slide.ativo, .slide-botao img { transition: none; }
+  .slide-botao:hover img { transform: none; }
+}
+@media (max-width: 640px) {
+  .slide-botao, .carrossel.pronto .slides { aspect-ratio: 4 / 3; }
+  .carrossel.pronto .slide-botao { aspect-ratio: auto; }
+  .legenda { padding: 46px 16px 14px; }
+  .legenda strong { font-size: 1.3rem; }
+  .resumo-linha { display: none; }   /* tela estreita: só o nome sobre a imagem (o resumo cobriria as setas) */
+  .seta { width: 36px; height: 36px; margin-top: -18px; }
+  .linha-det { padding: 14px 16px; }
+  .projeto { flex-direction: column; gap: 2px; }
+  .periodo { width: auto; }
 }
 """
 
@@ -1390,13 +1767,23 @@ SHA256_JS = """function sha256(texto) {
 
 
 # ---------------- conferência do conteúdo (--verificar) ----------------
-CHAVES_GERAL = {"titulo", "descricao", "sobre", "grupos", "parceiros", "linkedin", "login_dados"}
-CHAVES_GRUPO = {"descricao", "expertise", "coordenador", "equipe", "artigos", "revisao", "completos", "resumos",
-                "postagens"}
+CHAVES_GERAL = {"titulo", "descricao", "sobre", "parceiros", "linkedin", "login_dados"}
+CHAVES_LINHA = {"id", "nome", "resumo", "imagem", "alt", "credito", "descricao", "areas"}
 CHAVES_PESSOA = {"id", "nome", "papel", "foto", "bio", "lattes", "linkedin"}
 CHAVES_TRABALHO = {"id", "ano", "titulo", "autores", "veiculo", "doi", "links", "figura", "credito", "abstract", "idioma"}
 CHAVES_RESUMO = {"id", "ano", "titulo", "autores", "evento", "doi"}
+CHAVES_PROJETO = {"inicio", "fim", "tipo", "titulo", "descricao"}
+CHAVES_CONJUNTO = {"id", "ano", "titulo", "autores", "repositorio", "licenca", "doi", "url", "artigo", "links", "figura",
+                   "credito", "descricao", "idioma"}
 CHAVES_POSTAGEM = {"id", "data", "autor", "tags", "titulo", "imagem", "paragrafos", "prazos", "links"}
+# arquivos de conteudo/ além de geral.json: arquivo -> (aba, chaves de primeiro nível)
+ARQUIVOS = {"linhas.json": ("Linhas de pesquisa", {"linhas"}),
+            "equipe.json": ("Equipe", {"coordenador", "equipe"}),
+            "producoes.json": ("Produções bibliográficas", {"artigos", "revisao", "completos", "resumos"}),
+            "projetos.json": ("Projetos", {"projetos"}),
+            "dados.json": ("Dados", {"conjuntos"}),
+            "newsletter.json": ("Newsletter", {"postagens"})}
+SECOES_PRODUCOES = {"producoes", "artigos", "revisao", "congressos"}   # âncoras das seções da aba Produções
 IMAGEM_GRANDE = 1_000_000   # bytes: acima disso, a imagem deixa o site lento
 
 
@@ -1458,14 +1845,17 @@ def verificar_conteudo(conteudo=RAIZ / "conteudo", imagens=RAIZ / "imagens", ger
         if not eh_texto(valor):
             erros.append(f"{onde}: o nome da imagem deve ser um texto")
             return
-        if "/" in valor:   # caminho próprio: conferido na geração de teste
-            return
-        arq = imagens / pasta / valor
+        rel = valor if "/" in valor else f"{pasta}/{valor}"   # com "/": caminho dentro de imagens/
+        arq = imagens / rel
         if not arq.is_file():
-            erros.append(f"{onde}: falta a imagem imagens/{pasta}/{valor}")
+            erros.append(f"{onde}: falta a imagem imagens/{rel}")
         elif arq.stat().st_size > IMAGEM_GRANDE:
-            avisos.append(f"{onde}: a imagem imagens/{pasta}/{valor} tem {arq.stat().st_size / 1e6:.1f} MB; reduza para "
-                          "menos de 0,5 MB (o site fica mais rápido)")
+            avisos.append(f"{onde}: a imagem imagens/{rel} tem {arq.stat().st_size / 1e6:.1f} MB; reduza para menos de "
+                          "0,5 MB (o site fica mais rápido)")
+
+    def texto_ok(onde, v, nome):
+        if v is not None and not eh_texto(v):
+            erros.append(f"{onde}: {nome} deve ser um texto entre aspas")
 
     def paragrafos_ok(onde, v, nome):
         if v is None or eh_texto(v):
@@ -1473,16 +1863,37 @@ def verificar_conteudo(conteudo=RAIZ / "conteudo", imagens=RAIZ / "imagens", ger
         if not isinstance(v, list) or not all(eh_texto(x) for x in v):
             erros.append(f"{onde}: {nome} deve ser um texto ou uma lista de textos (um por parágrafo)")
 
+    def links_ok(onde, v):
+        for k, l in objetos(onde, v, "links"):
+            if not l.get("url"):
+                erros.append(f"{onde} › links[{k}]: falta o endereço (url)")
+            link(f"{onde} › links[{k}]", "url", l.get("url"))
+
     def nome_de(x):
-        return x.get("titulo") or x.get("nome") or ""
+        n = x.get("titulo") or x.get("nome") or ""
+        return n if eh_texto(n) else str(n)
 
     def rotulo(arq, secao, i, x):
         n = nome_de(x)
         return f"{arq} › {secao}[{i}]" + (f" ({n[:50]}{'…' if len(n) > 50 else ''})" if n else "")
 
+    def arquivo(nome):
+        """Lê conteudo/<nome>: o dict, ou None se faltar (aba "Em desenvolvimento.") ou não puder ser lido."""
+        arq = conteudo / nome
+        if not arq.exists():
+            avisos.append(f'não há conteudo/{nome}; a aba {ARQUIVOS[nome][0]} sai como "{EM_DESENVOLVIMENTO}"')
+            return None
+        d = ler(arq)
+        if d is None:
+            return None
+        if not isinstance(d, dict):
+            erros.append(f"{nome}: o arquivo deve ser um objeto {{ … }}")
+            return None
+        chaves(nome, d, ARQUIVOS[nome][1])
+        return d
+
     # ---- geral.json ----
     geral = ler(conteudo / "geral.json")
-    ids_grupos = []
     if geral is not None:
         if not isinstance(geral, dict):
             erros.append("geral.json: o arquivo deve ser um objeto { … }")
@@ -1490,27 +1901,12 @@ def verificar_conteudo(conteudo=RAIZ / "conteudo", imagens=RAIZ / "imagens", ger
         chaves("geral.json", geral, CHAVES_GERAL)
         paragrafos_ok("geral.json", geral.get("sobre"), "sobre")
         link("geral.json", "login_dados", geral.get("login_dados"))
-        for i, gr in objetos("geral.json", geral.get("grupos"), "grupos"):
-            onde = rotulo("geral.json", "grupos", i, gr)
-            gid = gr.get("id", "")
-            if not (eh_texto(gid) and re.fullmatch(r"[a-z0-9_]+", gid)):
-                erros.append(f"{onde}: id {gid!r} inválido (use só letras minúsculas sem acento, números e _)")
-            elif gid in RESERVADOS:
-                erros.append(f"{onde}: o id {gid!r} é reservado; escolha outro")
-            elif gid in ids_grupos:
-                erros.append(f"{onde}: id {gid!r} repetido")
-            else:
-                ids_grupos.append(gid)
-                if not (conteudo / f"{gid}.json").exists():
-                    avisos.append(f"{onde}: não há conteudo/{gid}.json; a página do grupo sai como \"Em desenvolvimento.\"")
-            if not gr.get("nome"):
-                erros.append(f"{onde}: falta o nome do grupo")
         for i, p in objetos("geral.json", geral.get("parceiros"), "parceiros"):
             onde = rotulo("geral.json", "parceiros", i, {"nome": p.get("sigla") or p.get("nome", "")})
             if not (p.get("sigla") or p.get("nome")):
                 erros.append(f"{onde}: falta a sigla ou o nome do parceiro")
             link(onde, "url", p.get("url"))
-            imagem(onde, p.get("logo"), "comum/parceiros")
+            imagem(onde, p.get("logo"), "parceiros")
         for i, l in objetos("geral.json", geral.get("linkedin"), "linkedin"):
             onde = rotulo("geral.json", "linkedin", i, {"nome": l.get("rotulo", "")})
             if not l.get("rotulo"):
@@ -1519,41 +1915,24 @@ def verificar_conteudo(conteudo=RAIZ / "conteudo", imagens=RAIZ / "imagens", ger
                 erros.append(f"{onde}: falta o endereço (url)")
             link(onde, "url", l.get("url"))
     for arq in sorted(conteudo.glob("*.json")):
-        if arq.name != "geral.json" and arq.stem not in ids_grupos and geral is not None:
-            avisos.append(f"{arq.name}: não é de nenhum grupo de geral.json; o arquivo não aparece no site")
+        if arq.name != "geral.json" and arq.name not in ARQUIVOS:
+            avisos.append(f"{arq.name}: o site não usa este arquivo (usa geral.json e {', '.join(ARQUIVOS)})")
 
-    # ---- um arquivo por grupo ----
-    for gid in ids_grupos:
-        arq = conteudo / f"{gid}.json"
-        if not arq.exists():
-            continue
-        nome_arq = arq.name
-        d = ler(arq)
-        if d is None:
-            continue
-        if not isinstance(d, dict):
-            erros.append(f"{nome_arq}: o arquivo deve ser um objeto {{ … }}")
-            continue
-        chaves(nome_arq, d, CHAVES_GRUPO)
-        paragrafos_ok(nome_arq, d.get("descricao"), "descricao")
-        for i, x in objetos(nome_arq, d.get("expertise"), "expertise"):
-            onde = rotulo(nome_arq, "expertise", i, x)
-            chaves(onde, x, {"titulo", "texto"})
-            if not x.get("titulo"):
-                avisos.append(f"{onde}: sem título, a área de atuação não aparece")
-
-        # pessoas: coordenação e equipe. Com a equipe fora do formato, não confere quem é membro (evita avisos em cascata)
+    # ---- equipe.json (primeiro: os outros arquivos citam os membros pelo id) ----
+    membros = set()
+    equipe_ok = False   # com a equipe fora do formato, não confere quem é membro (evita avisos em cascata)
+    d = arquivo("equipe.json")
+    if d is not None:
         equipe_ok = isinstance(d.get("equipe") or [], list) and isinstance(d.get("coordenador") or {}, dict)
-        membros = set()
         pessoas = []
         c = d.get("coordenador")
         if c is not None and not isinstance(c, dict):
-            erros.append(f"{nome_arq} › coordenador: deve ser um objeto {{ … }} ou null")
+            erros.append("equipe.json › coordenador: deve ser um objeto { … } ou null")
         elif c:
             pessoas.append(("coordenador", None, c))
-        pessoas += [("equipe", i, p) for i, p in objetos(nome_arq, d.get("equipe"), "equipe")]
+        pessoas += [("equipe", i, p) for i, p in objetos("equipe.json", d.get("equipe"), "equipe")]
         for secao, i, p in pessoas:
-            onde = f"{nome_arq} › coordenador" if i is None else rotulo(nome_arq, secao, i, p)
+            onde = "equipe.json › coordenador" if i is None else rotulo("equipe.json", secao, i, p)
             chaves(onde, p, CHAVES_PESSOA)
             if not p.get("nome"):
                 if secao == "equipe":
@@ -1563,41 +1942,82 @@ def verificar_conteudo(conteudo=RAIZ / "conteudo", imagens=RAIZ / "imagens", ger
             if m in membros:
                 avisos.append(f"{onde}: id {m!r} repetido na equipe; use um id diferente para cada pessoa")
             membros.add(m)
-            imagem(onde, p.get("foto"), f"{gid}/equipe")
+            imagem(onde, p.get("foto"), "equipe")
             link(onde, "lattes", p.get("lattes"))
             link(onde, "linkedin", p.get("linkedin"))
 
-        def autores_ok(onde, autores):
-            for k, a in enumerate(lista(onde, autores, "autores")):
-                if not isinstance(a, dict) or not eh_texto(a.get("nome")) or not a.get("nome"):
-                    erros.append(f"{onde} › autores[{k}]: cada autor precisa de \"nome\"")
-                    continue
-                chaves(f"{onde} › autores[{k}]", a, {"nome", "membro"})
-                if equipe_ok and a.get("membro") and a["membro"] not in membros:
-                    avisos.append(f"{onde}: o autor {a['nome']!r} aponta para o membro {a['membro']!r}, que não está na "
-                                  "equipe; o nome sai sem destaque")
+    def autores_ok(onde, autores):
+        for k, a in enumerate(lista(onde, autores, "autores")):
+            if not isinstance(a, dict) or not eh_texto(a.get("nome")) or not a.get("nome"):
+                erros.append(f"{onde} › autores[{k}]: cada autor precisa de \"nome\"")
+                continue
+            chaves(f"{onde} › autores[{k}]", a, {"nome", "membro"})
+            if equipe_ok and a.get("membro") and a["membro"] not in membros:
+                avisos.append(f"{onde}: o autor {a['nome']!r} aponta para o membro {a['membro']!r}, que não está na "
+                              "equipe; o nome sai sem destaque")
 
-        def doi_ok(onde, doi):
-            if not doi:
-                return
-            if not eh_texto(doi):
-                erros.append(f"{onde}: doi deve ser um texto")
-            elif re.match(r"(https?://|doi\.org|doi:)", doi.strip(), re.I):
-                erros.append(f"{onde}: no doi, coloque só o código (10.xxxx/...), sem https://doi.org/ ({doi!r})")
-            elif not doi.strip().startswith("10."):
-                avisos.append(f"{onde}: o doi {doi!r} não começa com 10. (confira)")
+    def doi_ok(onde, doi):
+        if not doi:
+            return
+        if not eh_texto(doi):
+            erros.append(f"{onde}: doi deve ser um texto")
+        elif re.match(r"(https?://|doi\.org|doi:)", doi.strip(), re.I):
+            erros.append(f"{onde}: no doi, coloque só o código (10.xxxx/...), sem https://doi.org/ ({doi!r})")
+        elif not doi.strip().startswith("10."):
+            avisos.append(f"{onde}: o doi {doi!r} não começa com 10. (confira)")
 
-        def ano_ok(onde, ano):
-            if ano in (None, ""):
-                avisos.append(f"{onde}: falta o ano")
-            elif not isinstance(ano, int):
-                avisos.append(f"{onde}: o ano deve ser um número, sem aspas (ex.: 2026)")
+    def ano_ok(onde, ano):
+        if ano in (None, ""):
+            avisos.append(f"{onde}: falta o ano")
+        elif not isinstance(ano, int):
+            avisos.append(f"{onde}: o ano deve ser um número, sem aspas (ex.: 2026)")
 
-        # produção bibliográfica
+    def idioma_ok(onde, v):
+        if v not in (None, "", "en", "pt"):
+            avisos.append(f"{onde}: idioma deve ser \"en\" ou \"pt\"")
+
+    # ---- linhas.json ----
+    d = arquivo("linhas.json")
+    if d is not None:
+        ids = {}
+        for i, l in objetos("linhas.json", d.get("linhas"), "linhas"):
+            onde = rotulo("linhas.json", "linhas", i, l)
+            chaves(onde, l, CHAVES_LINHA)
+            if not l.get("nome"):
+                avisos.append(f"{onde}: sem nome, a linha não aparece")
+                continue
+            if not eh_texto(l["nome"]) or not eh_texto(l.get("id") or ""):
+                erros.append(f"{onde}: nome e id devem ser textos entre aspas")
+                continue
+            if l.get("id") and not re.fullmatch(r"[a-z0-9_]+", l["id"]):
+                erros.append(f"{onde}: id {l['id']!r} inválido (use só letras minúsculas sem acento, números e _)")
+            k = lid(l)
+            if k in ids:
+                erros.append(f"{onde}: id {k!r} igual ao de {ids[k]}; use ids diferentes")
+            ids[k] = onde
+            texto_ok(onde, l.get("resumo"), "resumo")
+            texto_ok(onde, l.get("alt"), "alt")
+            texto_ok(onde, l.get("credito"), "credito")
+            paragrafos_ok(onde, l.get("descricao"), "descricao")
+            if l.get("imagem"):
+                imagem(onde, l.get("imagem"), "linhas")
+                if not l.get("alt"):
+                    avisos.append(f"{onde}: falta o texto alternativo da imagem (alt), lido por quem não enxerga a imagem")
+            else:
+                avisos.append(f"{onde}: sem imagem, o carrossel mostra um fundo liso")
+            for k2, x in objetos(onde, l.get("areas"), "areas"):
+                chaves(f"{onde} › areas[{k2}]", x, {"titulo", "texto"})
+                if not x.get("titulo"):
+                    avisos.append(f"{onde} › areas[{k2}]: sem título, a área de atuação não aparece")
+
+    # ---- producoes.json ----
+    trabalhos = set()
+    d = arquivo("producoes.json")
+    if d is not None:
         ancoras = {}
         for secao in ("artigos", "revisao", "completos", "resumos"):
-            for i, x in objetos(nome_arq, d.get(secao), secao):
-                onde = rotulo(nome_arq, secao, i, x)
+            for i, x in objetos("producoes.json", d.get(secao), secao):
+                onde = rotulo("producoes.json", secao, i, x)
                 chaves(onde, x, CHAVES_RESUMO if secao == "resumos" else CHAVES_TRABALHO)
                 if not x.get("titulo"):
                     avisos.append(f"{onde}: sem título, o trabalho não aparece")
@@ -1609,22 +2029,76 @@ def verificar_conteudo(conteudo=RAIZ / "conteudo", imagens=RAIZ / "imagens", ger
                     if not x.get("evento"):
                         avisos.append(f"{onde}: falta o evento")
                     continue
-                for k, l in objetos(onde, x.get("links"), "links"):
-                    if not l.get("url"):
-                        erros.append(f"{onde} › links[{k}]: falta o endereço (url)")
-                    link(f"{onde} › links[{k}]", "url", l.get("url"))
-                imagem(onde, x.get("figura"), f"{gid}/artigos")
-                if x.get("idioma") not in (None, "", "en", "pt"):
-                    avisos.append(f"{onde}: idioma deve ser \"en\" (Abstract) ou \"pt\" (Resumo)")
+                links_ok(onde, x.get("links"))
+                imagem(onde, x.get("figura"), "producoes")
+                idioma_ok(onde, x.get("idioma"))
                 ancora = x.get("id") or slug(x["titulo"])
+                if ancora in SECOES_PRODUCOES:
+                    avisos.append(f"{onde}: o id {ancora!r} é o nome de uma seção da aba; escolha outro")
                 if ancora in ancoras:
                     avisos.append(f"{onde}: id {ancora!r} igual ao de {ancoras[ancora]}; use ids diferentes")
                 ancoras[ancora] = onde
+                if x.get("id"):
+                    trabalhos.add(x["id"])
 
-        # newsletter
+    # ---- projetos.json ----
+    d = arquivo("projetos.json")
+    if d is not None:
+        for i, p in objetos("projetos.json", d.get("projetos"), "projetos"):
+            onde = rotulo("projetos.json", "projetos", i, p)
+            chaves(onde, p, CHAVES_PROJETO)
+            if not p.get("titulo"):
+                avisos.append(f"{onde}: sem título, o projeto não aparece")
+                continue
+            texto_ok(onde, p.get("titulo"), "titulo")
+            texto_ok(onde, p.get("descricao"), "descricao")
+            ini, fim = p.get("inicio"), p.get("fim")
+            if not isinstance(ini, int):
+                avisos.append(f"{onde}: inicio deve ser o ano de início, um número sem aspas (ex.: 2024)")
+            if fim not in (None, "") and not isinstance(fim, int):
+                avisos.append(f"{onde}: fim deve ser o ano de fim, um número sem aspas, ou null (projeto em andamento)")
+            elif isinstance(ini, int) and isinstance(fim, int) and fim < ini:
+                avisos.append(f"{onde}: o ano de fim ({fim}) é anterior ao de início ({ini})")
+            tipo = p.get("tipo")
+            if tipo and tipo not in TIPOS_PROJETO:
+                avisos.append(f"{onde}: tipo {tipo!r} diferente de {', '.join(TIPOS_PROJETO)}; ele vira um filtro à parte")
+
+    # ---- dados.json ----
+    d = arquivo("dados.json")
+    if d is not None:
+        ids = {}
+        for i, x in objetos("dados.json", d.get("conjuntos"), "conjuntos"):
+            onde = rotulo("dados.json", "conjuntos", i, x)
+            chaves(onde, x, CHAVES_CONJUNTO)
+            if not x.get("titulo"):
+                avisos.append(f"{onde}: sem título, o conjunto de dados não aparece")
+                continue
+            ano_ok(onde, x.get("ano"))
+            autores_ok(onde, x.get("autores"))
+            doi_ok(onde, x.get("doi"))
+            link(onde, "url", x.get("url"))
+            if not x.get("url") and not x.get("doi"):
+                avisos.append(f"{onde}: sem url nem doi, o conjunto fica sem link para os dados")
+            if x.get("artigo") and x["artigo"] not in trabalhos:
+                avisos.append(f"{onde}: artigo {x['artigo']!r} não é o id de nenhum artigo ou trabalho completo de "
+                              "producoes.json; o link para o artigo não aparece")
+            for campo in ("repositorio", "licenca", "credito"):
+                texto_ok(onde, x.get(campo), campo)
+            paragrafos_ok(onde, x.get("descricao"), "descricao")
+            links_ok(onde, x.get("links"))
+            imagem(onde, x.get("figura"), "dados")
+            idioma_ok(onde, x.get("idioma"))
+            ancora = x.get("id") or slug(x["titulo"])
+            if ancora in ids:
+                avisos.append(f"{onde}: id {ancora!r} igual ao de {ids[ancora]}; use ids diferentes")
+            ids[ancora] = onde
+
+    # ---- newsletter.json ----
+    d = arquivo("newsletter.json")
+    if d is not None:
         ids_posts = {}
-        for i, p in objetos(nome_arq, d.get("postagens"), "postagens"):
-            onde = rotulo(nome_arq, "postagens", i, p)
+        for i, p in objetos("newsletter.json", d.get("postagens"), "postagens"):
+            onde = rotulo("newsletter.json", "postagens", i, p)
             chaves(onde, p, CHAVES_POSTAGEM)
             if not p.get("titulo"):
                 avisos.append(f"{onde}: sem título, a postagem não aparece")
@@ -1641,16 +2115,13 @@ def verificar_conteudo(conteudo=RAIZ / "conteudo", imagens=RAIZ / "imagens", ger
                     erros.append(f"{onde} › tags[{k}]: cada tag deve ser um texto")
             for k, x in objetos(onde, p.get("prazos"), "prazos"):
                 chaves(f"{onde} › prazos[{k}]", x, {"data", "texto"})
-            for k, l in objetos(onde, p.get("links"), "links"):
-                if not l.get("url"):
-                    erros.append(f"{onde} › links[{k}]: falta o endereço (url)")
-                link(f"{onde} › links[{k}]", "url", l.get("url"))
+            links_ok(onde, p.get("links"))
             im = p.get("imagem")
             if im is not None and not isinstance(im, dict):
                 erros.append(f"{onde}: imagem deve ser um objeto {{ \"arquivo\": …, \"alt\": … }}")
             elif im:
                 chaves(f"{onde} › imagem", im, {"arquivo", "largura", "altura", "alt", "credito"})
-                imagem(onde, im.get("arquivo"), f"{gid}/newsletter")
+                imagem(onde, im.get("arquivo"), "newsletter")
                 if im.get("arquivo") and not im.get("alt"):
                     avisos.append(f"{onde}: falta o texto alternativo da imagem (alt), lido por quem não enxerga a imagem")
             pid_post = p.get("id") or slug(p["titulo"])

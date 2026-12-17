@@ -6,23 +6,6 @@
     "O LAMCE atua há mais de quarenta anos em métodos numéricos aplicados à engenharia e às geociências, com computação de alto desempenho e visualização científica. Já realizou mais de 130 projetos em parceria com empresas brasileiras e estrangeiras e com órgãos de fomento, e mantém convênios com instituições de pesquisa no Brasil e no exterior.",
     "Nesse ambiente, os grupos do IA-LAMCE desenvolvem projetos de pesquisa, desenvolvimento e inovação com diversos parceiros, de empresas a instituições de pesquisa, e participam da formação de mestres e doutores."
   ],
-  "grupos": [
-    {
-      "id": "rocha_digital",
-      "nome": "Rocha Digital",
-      "resumo": "Análise de imagens digitais e inteligência artificial para prever propriedades de rochas e caracterizar reservatórios, com foco nos carbonatos do pré-sal brasileiro."
-    },
-    {
-      "id": "sismica",
-      "nome": "Sísmica",
-      "resumo": "Inteligência artificial aplicada a dados sísmicos."
-    },
-    {
-      "id": "modelagem_ambiental",
-      "nome": "Modelagem ambiental",
-      "resumo": "Inteligência artificial aplicada a dados ambientais."
-    }
-  ],
   "parceiros": [
     {
       "sigla": "LNCC",
