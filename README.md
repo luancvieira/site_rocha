@@ -1,8 +1,8 @@
 # Site IA-LAMCE
 
-Site dos grupos de pesquisa em inteligência artificial do LAMCE (COPPE/UFRJ), com as abas **Sobre nós**, **Linhas de
-pesquisa** (Rocha Digital, Geofísica e Modelagem ambiental), **Equipe**, **Produções bibliográficas**, **Projetos**,
-**Dados** e **Newsletter**.
+Site dos grupos de pesquisa em inteligência artificial do LAMCE (COPPE/UFRJ), com as abas **Sobre nós** (com as
+linhas de pesquisa: Rocha Digital, Geofísica e Modelagem ambiental), **Equipe**, **Produções bibliográficas**,
+**Projetos**, **Dados** e **Newsletter**.
 
 Este repositório guarda o conteúdo (textos e imagens) e o gerador. O site é HTML estático: o gerador monta as páginas,
 que abrem com duplo clique em `index.html`, sem Python nem servidor.
@@ -78,7 +78,7 @@ Um arquivo por aba. Se um deles faltar ou estiver vazio, a aba aparece como "Em 
 | Pasta ou arquivo | O que tem |
 | --- | --- |
 | `conteudo/geral.json` | Título e descrição do site, texto de Sobre nós, parceiros e LinkedIn do rodapé, endereço do cartão de login |
-| `conteudo/linhas.json` | Linhas de pesquisa: imagem, resumo, descrição e áreas de atuação de cada linha |
+| `conteudo/linhas.json` | Linhas de pesquisa (em Sobre nós): imagem, resumo, descrição e áreas de atuação de cada linha |
 | `conteudo/equipe.json` | Equipe: coordenação e membros |
 | `conteudo/producoes.json` | Produções bibliográficas: artigos, artigos sob revisão, trabalhos completos e resumos |
 | `conteudo/projetos.json` | Projetos |
@@ -93,7 +93,7 @@ Um arquivo por aba. Se um deles faltar ou estiver vazio, a aba aparece como "Em 
 | Chave | O que é |
 | --- | --- |
 | `titulo`, `descricao` | Nome do site e descrição curta (usada pelos buscadores) |
-| `sobre` | Parágrafos de Sobre nós (uma lista, um texto por parágrafo). Abaixo deles, a aba mostra um cartão por linha de pesquisa |
+| `sobre` | Parágrafos de Sobre nós (uma lista, um texto por parágrafo). Abaixo deles, a aba mostra as linhas de pesquisa (`linhas.json`) |
 | `parceiros` | Rodapé: `{"sigla", "nome", "url", "logo"}`. O logo fica em `imagens/parceiros/`. Com `"destaque": true`, o parceiro vai para a primeira linha |
 | `linkedin` | Rodapé: `{"rotulo", "url"}` |
 | `login_dados` | Endereço para onde leva o cartão *Dados Rocha Digital* da página de Login (a plataforma do LAMCE). Vazio: no site completo, o cartão abre o login das abas de dados |
@@ -102,7 +102,7 @@ Um arquivo por aba. Se um deles faltar ou estiver vazio, a aba aparece como "Em 
 
 | Arquivo › chave | Onde aparece |
 | --- | --- |
-| `linhas.json` › `linhas` | Linhas de pesquisa, na ordem do arquivo: a imagem gira sozinha e, ao clicar, aparecem a descrição e as áreas de atuação. Em Sobre nós, os cartões das linhas usam o `resumo` |
+| `linhas.json` › `linhas` | Sobre nós › Linhas de pesquisa, na ordem do arquivo: as imagens trocam sozinhas e, ao clicar, aparecem a descrição e as áreas de atuação da linha |
 | `equipe.json` › `coordenador` | Equipe, em primeiro lugar. Mesmo formato de um membro, mais `papel` (padrão: "Coordenador") |
 | `equipe.json` › `equipe` | Equipe, em ordem alfabética (automática) |
 | `producoes.json` › `artigos` | Artigos em periódicos |
@@ -113,7 +113,9 @@ Um arquivo por aba. Se um deles faltar ou estiver vazio, a aba aparece como "Em 
 | `dados.json` › `conjuntos` | Dados |
 | `newsletter.json` › `postagens` | Newsletter |
 
-Trabalhos, resumos, conjuntos de dados e postagens aparecem na ordem do arquivo: ponha o mais novo no início da lista.
+Trabalhos, resumos, conjuntos de dados e postagens aparecem sempre do mais novo para o mais antigo, pela `data`
+(dd/mm/aaaa: a data de publicação; nos congressos, o primeiro dia do evento) ou, sem ela, pelo `ano`. A ordem no
+arquivo não importa: só desempata itens com a mesma data.
 
 **Formatação:** nos textos corridos (Sobre nós, resumo e descrição das linhas, áreas de atuação, parágrafos das
 postagens e créditos), `**negrito**`, `*itálico*` e `[texto](https://link)` viram formatação. Nomes, títulos, bios,
@@ -130,6 +132,7 @@ uso podem ser apagados ou ficar vazios (`""`).
 {
   "id": "nome_curto_2026",
   "ano": 2026,
+  "data": "15/04/2026",
   "titulo": "Título do artigo",
   "autores": [
     {"nome": "Nome Completo da Pessoa", "membro": "id_da_pessoa"},
@@ -147,6 +150,7 @@ uso podem ser apagados ou ficar vazios (`""`).
 
 - `membro` liga o autor a alguém da equipe (o `id` da pessoa): o nome sai em negrito, com o cartão da pessoa ao passar
   o mouse.
+- `data`: data de publicação (dd/mm/aaaa), usada só para ordenar; o site mostra o `ano`.
 - `doi`: só o código (`10.…`), sem `https://doi.org/`. O título vira link para o DOI.
 - `figura`: arquivo em `imagens/producoes/`. Sem figura, o cartão usa a largura toda.
 - `idioma`: `"en"` mostra o texto como *Abstract*; `"pt"`, como *Resumo*.
@@ -184,6 +188,7 @@ uso podem ser apagados ou ficar vazios (`""`).
 {
   "id": "nome_curto",
   "ano": 2026,
+  "data": "01/03/2026",
   "titulo": "Título do conjunto de dados",
   "autores": [{"nome": "Nome Completo da Pessoa", "membro": "id_da_pessoa"}, {"nome": "Outra Pessoa"}],
   "repositorio": "Zenodo",
@@ -198,7 +203,7 @@ uso podem ser apagados ou ficar vazios (`""`).
 }
 ```
 
-- `url`: a página dos dados (o botão *Acessar os dados*). Sem `url`, o título leva ao DOI.
+- `url`: a página dos dados, aberta pelo título e pelo botão *Acessar os dados*. Sem `url`, os dois levam ao DOI.
 - `artigo`: o `id` de um artigo de `producoes.json`; aparece o botão *Artigo relacionado*.
 - `figura`: arquivo em `imagens/dados/`, ou `producoes/<arquivo>` para usar a figura de um artigo.
 
@@ -243,7 +248,7 @@ O `id` é o que os autores (`membro`) e as postagens (`autor`) usam. Sem foto, a
 {
   "id": "nova_linha",
   "nome": "Nova linha",
-  "resumo": "Uma frase sobre a linha (aparece sobre a imagem e no cartão de Sobre nós).",
+  "resumo": "Uma frase sobre a linha (aparece sobre a imagem).",
   "imagem": "nova_linha.jpg",
   "alt": "O que a imagem mostra",
   "credito": "Origem da imagem.",
@@ -252,7 +257,7 @@ O `id` é o que os autores (`membro`) e as postagens (`autor`) usam. Sem foto, a
 }
 ```
 
-- `id`: só letras minúsculas sem acento, números e `_`. O link direto para a linha é `index.html?aba=linhas&secao=<id>`.
+- `id`: só letras minúsculas sem acento, números e `_`. O link direto para a linha é `index.html?aba=sobre&secao=<id>`.
 - `imagem`: de preferência larga (16:9 ou mais), com cerca de 1600 px de largura.
 - Sem `descricao` ou sem `areas`, a parte aparece como "Em desenvolvimento.".
 
@@ -270,7 +275,7 @@ O `id` é o que os autores (`membro`) e as postagens (`autor`) usam. Sem foto, a
 - Os itens de uma lista são separados por vírgula; depois do último, não há vírgula.
 - Textos vão entre aspas duplas (`"…"`). Aspas dentro do texto: `\"`.
 - Não há quebra de linha dentro de um texto: cada parágrafo é um item da lista.
-- Números (`ano`, `inicio`, `fim`) vão sem aspas.
+- Números (`ano`, `inicio`, `fim`) vão sem aspas; a `data` é um texto (`"15/04/2026"`).
 - Salve em UTF-8 (o padrão do VS Code e do Bloco de Notas atual).
 
 O `--verificar` mostra a linha e a coluna do erro.

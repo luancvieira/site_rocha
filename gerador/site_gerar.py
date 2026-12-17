@@ -9,7 +9,7 @@ conferência a cada push e, no ramo main, gera e publica o site no GitHub Pages.
 
 Onde fica cada coisa (no repositório)
   conteudo/geral.json        título, Sobre nós, parceiros e LinkedIn do rodapé, endereço do cartão de login dos dados
-  conteudo/linhas.json       Linhas de pesquisa: nome, resumo, imagem, descrição e áreas de atuação de cada linha
+  conteudo/linhas.json       linhas de pesquisa (em Sobre nós): nome, resumo, imagem, descrição e áreas de atuação
   conteudo/equipe.json       Equipe: coordenação e membros
   conteudo/producoes.json    Produções bibliográficas: artigos, artigos sob revisão, trabalhos completos e resumos
   conteudo/projetos.json     Projetos
@@ -20,12 +20,14 @@ Onde fica cada coisa (no repositório)
   gerador/site_gerar.py      este arquivo: monta as páginas, o menu e o estilo, e confere o conteúdo
 
 O que sai (na pasta de saída)
-  index.html                 menu com as abas (Sobre nós, Linhas de pesquisa, Equipe, Produções bibliográficas,
-                             Projetos, Dados e Newsletter) e, à direita, o modo claro/escuro e o botão Login
-  <aba>/index.html           uma página por aba: sobre, linhas, equipe, producoes, projetos, dados, newsletter e login
+  index.html                 menu com as abas (Sobre nós, Equipe, Produções bibliográficas, Projetos, Dados e
+                             Newsletter) e, à direita, o modo claro/escuro e o botão Login
+  <aba>/index.html           uma página por aba: sobre, equipe, producoes, projetos, dados, newsletter e login
   login/login.js             só no site completo: o login dos dados, num arquivo à parte (ver escrever_login)
   comum/style.css            o estilo; comum/img/ tem a cópia de imagens/
 
+Ordem: produções, conjuntos de dados e postagens saem sempre do mais novo para o mais antigo (campo data, dd/mm/aaaa,
+ou, sem ele, o ano); projetos, pelo ano de início e de fim.
 Textos: nos campos de texto corrido (Sobre nós, resumo e descrição das linhas, áreas de atuação, parágrafos e
 créditos), **negrito**, *itálico* e [texto](https://link) viram HTML. Nomes, títulos, bios, abstracts e as descrições
 de projetos e de dados saem como estão.
@@ -52,8 +54,7 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 # abas públicas, na ordem do menu: id (pasta da página e valor de ?aba=) -> rótulo
-ABAS = {"sobre": "Sobre nós", "linhas": "Linhas de pesquisa", "equipe": "Equipe",
-        "producoes": "Produções bibliográficas", "projetos": "Projetos", "dados": "Dados", "newsletter": "Newsletter"}
+ABAS = {"sobre": "Sobre nós", "equipe": "Equipe", "producoes": "Produções bibliográficas", "projetos": "Projetos", "dados": "Dados", "newsletter": "Newsletter"}
 IMG = "../comum/img"                               # imagens vistas de uma página (cada página fica em <aba>/index.html)
 FOTO_PADRAO = IMG + "/modelo/pessoa.svg"           # membro sem foto
 EM_DESENVOLVIMENTO = "Em desenvolvimento."         # mensagem das partes ainda sem conteúdo
@@ -73,13 +74,28 @@ def pid(p):
 
 
 def lid(linha):
-    """id da linha de pesquisa (link direto ?aba=linhas&secao=<id>): o campo id ou, sem ele, o nome."""
+    """id da linha de pesquisa (link direto ?aba=sobre&secao=<id>): o campo id ou, sem ele, o nome."""
     return linha.get("id") or slug(linha.get("nome", ""))
 
 
 def ler_json(caminho):
     with open(caminho, encoding="utf-8-sig") as f:   # utf-8-sig: aceita também arquivo salvo com BOM
         return json.load(f)
+
+
+def quando(x):
+    """(ano, mês, dia) de um item, para ordenar: o campo data (dd/mm/aaaa) ou, sem ele, o ano (mês e dia 0, depois dos
+    itens com data do mesmo ano). Sem nenhum dos dois, (0, 0, 0)."""
+    m = re.fullmatch(r"(\d{2})/(\d{2})/(\d{4})", str(x.get("data") or "").strip())
+    if m:
+        return int(m.group(3)), int(m.group(2)), int(m.group(1))
+    ano = x.get("ano")
+    return (ano if isinstance(ano, int) else 0), 0, 0
+
+
+def mais_novos_primeiro(itens):
+    """Itens do mais novo para o mais antigo (data ou ano); empates ficam na ordem do arquivo."""
+    return sorted(itens, key=quando, reverse=True)
 
 
 class Conteudo:
@@ -102,13 +118,15 @@ class Conteudo:
         self.coordenador = c if c.get("nome") else None
         self.equipe = itens(eq, "equipe", "nome")
         pr = arquivo("producoes")
-        self.artigos = itens(pr, "artigos", "titulo")
-        self.revisao = itens(pr, "revisao", "titulo")
-        self.completos = itens(pr, "completos", "titulo")
-        self.resumos = itens(pr, "resumos", "titulo")
+        # produções, dados e postagens: sempre do mais novo para o mais antigo (data ou ano), qualquer que seja a
+        # ordem no arquivo
+        self.artigos = mais_novos_primeiro(itens(pr, "artigos", "titulo"))
+        self.revisao = mais_novos_primeiro(itens(pr, "revisao", "titulo"))
+        self.completos = mais_novos_primeiro(itens(pr, "completos", "titulo"))
+        self.resumos = mais_novos_primeiro(itens(pr, "resumos", "titulo"))
         self.projetos = itens(arquivo("projetos"), "projetos", "titulo")
-        self.conjuntos = itens(arquivo("dados"), "conjuntos", "titulo")
-        self.postagens = itens(arquivo("newsletter"), "postagens", "titulo")
+        self.conjuntos = mais_novos_primeiro(itens(arquivo("dados"), "conjuntos", "titulo"))
+        self.postagens = mais_novos_primeiro(itens(arquivo("newsletter"), "postagens", "titulo"))
         self.links_extra = {}   # links só do site completo, por id do trabalho
 
     def pessoas(self):
@@ -339,16 +357,14 @@ def card_trabalho(c, a, saida):
 
 
 def card_conjunto(c, d, saida):
-    """Cartão de um conjunto de dados: repositório e licença, título (link para os dados), autores, links (dados, DOI,
-    artigo relacionado e outros), figura e descrição."""
+    """Cartão de um conjunto de dados: repositório e licença, título (link para os dados), autores, links (Acessar os
+    dados, que leva à url ou, sem ela, ao DOI; artigo relacionado e outros), figura e descrição."""
     doi, url = (d.get("doi") or "").strip(), (d.get("url") or "").strip()
-    links = [pill("Acessar os dados", url)] if url else []
-    if doi:
-        links.append(pill(f"DOI {doi}", f"https://doi.org/{doi}"))
+    destino = url or (f"https://doi.org/{doi}" if doi else "")
+    links = [pill("Acessar os dados", destino)] if destino else []
     if c.trabalho(d.get("artigo")):
         links.append(link_aba("Artigo relacionado", "producoes", d["artigo"]))
     links += [pill(l.get("rotulo") or l["url"], l["url"]) for l in d.get("links", []) if l.get("url")]
-    destino = url or (f"https://doi.org/{doi}" if doi else "")
     titulo = (f'<a href="{esc(destino)}" target="_blank" rel="noopener">{esc(d["titulo"])}</a>' if destino
               else esc(d["titulo"]))
     meta = " · ".join(esc(x) for x in (d.get("repositorio") or "", "Licença " + d["licenca"] if d.get("licenca") else "") if x)
@@ -469,37 +485,22 @@ def vazio(tag="p"):
 
 
 def pagina_sobre(c, saida):
-    """Sobre nós: texto de abertura e um cartão por linha de pesquisa (com a imagem e o link para a linha)."""
-    cartoes = []
-    for l in c.linhas:
-        capa = ""
-        if l.get("imagem"):
-            src = img(l["imagem"], "linhas")
-            capa = f'<img class="capa" src="{esc(src)}"{tamanho(saida, src)} alt="" loading="lazy">'
-        resumo = formatar(l["resumo"]) if (l.get("resumo") or "").strip() else vazio("span")
-        cartoes.append(f'''
-    <article class="grupo-card">
-      {capa}
-      <h3>{esc(l["nome"])}</h3>
-      <p>{resumo}</p>
-      <div class="links">{link_aba("Conhecer a linha", "linhas", lid(l), "pill primaria")}</div>
-    </article>''')
-    grade = f'<div class="grade-grupos">{"".join(cartoes)}\n  </div>' if cartoes else vazio()
+    """Sobre nós: texto de abertura e, embaixo, as linhas de pesquisa (carrossel)."""
     return f'''<section id="sobre">
   <h2>Sobre nós</h2>
   {paragrafos(c.geral.get("sobre") or [])}
 </section>
 <section id="linhas">
   <h3 class="grupo">Linhas de pesquisa</h3>
-  {grade}
+  {secao_linhas(c, saida)}
 </section>'''
 
 
-def pagina_linhas(c, saida):
-    """Linhas de pesquisa: carrossel de imagens que troca sozinho; clicar na imagem mostra a descrição e as áreas de
-    atuação da linha. Sem JavaScript, as imagens e as descrições aparecem uma embaixo da outra."""
+def secao_linhas(c, saida):
+    """Linhas de pesquisa (em Sobre nós): carrossel de imagens que troca sozinho; clicar na imagem mostra a descrição e
+    as áreas de atuação da linha. Sem JavaScript, as imagens e as descrições aparecem uma embaixo da outra."""
     if not c.linhas:
-        return f'<section id="linhas">\n  <h2>Linhas de pesquisa</h2>\n  {vazio()}\n</section>'
+        return vazio()
     slides, botoes, detalhes = [], [], []
     for i, l in enumerate(c.linhas):
         k, nome = esc(lid(l)), esc(l["nome"])
@@ -529,9 +530,7 @@ def pagina_linhas(c, saida):
     {grade}
     {credito}
   </article>''')
-    return f'''<section id="linhas">
-  <h2>Linhas de pesquisa</h2>
-  <div class="carrossel" id="carrossel" aria-roledescription="carrossel" aria-label="Linhas de pesquisa">
+    return f'''<div class="carrossel" id="carrossel" aria-roledescription="carrossel" aria-label="Linhas de pesquisa">
     <ul class="slides">{"".join(slides)}
     </ul>
     <button type="button" class="seta ant" aria-label="Linha anterior">{ICO_ANTERIOR}</button>
@@ -541,8 +540,7 @@ def pagina_linhas(c, saida):
   </div>
   <div class="pontos" aria-label="Escolher a linha de pesquisa">{"".join(botoes)}</div>
   <div class="detalhes">{"".join(detalhes)}
-  </div>
-</section>'''
+  </div>'''
 
 
 def pagina_producoes(c, saida):
@@ -695,7 +693,7 @@ def cartao_autor(g):
 
 SCRIPT_PAGINA = """<script>
   // link direto para uma seção (index.html?aba=...&secao=<id> na página principal): salta para ela depois de carregar
-  // tudo, sem restaurar a rolagem de visitas anteriores; na aba Linhas de pesquisa, o id da linha abre a linha
+  // tudo, sem restaurar a rolagem de visitas anteriores; em Sobre nós, o id de uma linha de pesquisa abre a linha
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   function irPara(id, suave) {
     if (!id) return;
@@ -796,7 +794,7 @@ LINHAS_JS = """<script>
       if (Math.abs(dx) > 40) { mostrar(atual + (dx < 0 ? 1 : -1)); agendar(); }
     }, { passive: true });
     document.addEventListener("visibilitychange", () => { if (document.hidden) clearTimeout(relogio); else agendar(); });
-    // link direto para uma linha (?aba=linhas&secao=<id>): mostra a imagem e abre a descrição
+    // link direto para uma linha (?aba=sobre&secao=<id>): mostra a imagem e abre a descrição
     window.irParaLinha = (id) => {
       const k = slides.findIndex((s) => s.dataset.linha === id);
       if (k < 0) return false;
@@ -1002,16 +1000,18 @@ DIALOGO_LOGIN = """<dialog id="dlg-login" aria-labelledby="dlg-titulo">
 """
 
 SHELL_JS = """  // Cada página é um HTML estático independente, aberto num iframe (funciona com duplo clique, sem servidor).
-  // Links diretos: ?aba=<aba> (sobre, linhas, equipe, producoes, projetos, dados, newsletter ou login) e, opcional,
-  // &secao=<id> (uma seção da página; na aba linhas, o id da linha de pesquisa)
+  // Links diretos: ?aba=<aba> (sobre, equipe, producoes, projetos, dados, newsletter ou login) e, opcional,
+  // &secao=<id> (uma seção da página; em sobre, o id de uma linha de pesquisa abre a linha)
   // Gerado por gerador/site_gerar.py (não edite aqui: mude o conteúdo e gere de novo).
   const NOMES = @@NOMES@@;          // aba -> nome
   const PUBLICAS = @@PUBLICAS@@;    // abas sem login (cada uma em <aba>/index.html)
   const RESTRITAS = @@RESTRITAS@@;  // abas que pedem login -> página
   const EXTRAS = @@EXTRAS@@;        // abas que recebem os demais parâmetros do endereço -> valores padrão
   const VERSAO = "@@VERSAO@@";   // muda quando o conteúdo muda, para o navegador não usar páginas antigas do cache
+  const LINHAS = @@LINHAS@@;        // ids das linhas de pesquisa (seções de Sobre nós)
   // links antigos, de quando havia uma aba por grupo (?aba=<grupo>&pagina=equipe, newsletter ou sobre): grupo -> linha
   const GRUPOS_ANTIGOS = { rocha_digital: "rocha_digital", sismica: "geofisica", modelagem_ambiental: "modelagem_ambiental" };
+  const SECOES_SOBRE = ["sobre", "linhas", "grupos", "parceiros"];
   const q = new URLSearchParams(location.search);
   const extras = new URLSearchParams(q);
   ["aba", "pagina", "secao", "login"].forEach((k) => extras.delete(k));   // ficam só os do visualizador
@@ -1022,9 +1022,10 @@ SHELL_JS = """  // Cada página é um HTML estático independente, aberto num if
     if (aba in GRUPOS_ANTIGOS) {
       if (pag === "equipe" || pag === "newsletter") return [pag, secao || null];
       if (secao && secao !== "sobre" && secao !== "atuacao") return ["producoes", secao === "producao" ? null : secao];
-      return ["linhas", GRUPOS_ANTIGOS[aba]];
+      return ["sobre", GRUPOS_ANTIGOS[aba]];
     }
-    if (aba === "sobre" && secao && !["sobre", "linhas", "grupos", "parceiros"].includes(secao))
+    if (aba === "linhas") return ["sobre", secao || "linhas"];   // a aba Linhas de pesquisa agora fica em Sobre nós
+    if (aba === "sobre" && secao && !SECOES_SOBRE.includes(secao) && !LINHAS.includes(secao))
       return ["producoes", secao];   // links de quando o site era só do Rocha Digital
     return [aba, secao || null];
   }
@@ -1265,8 +1266,9 @@ def escrever_login(saida, acessos):
     return "login/login.js"
 
 
-def shell(geral, versao, completo=None):
-    """index.html: título, abas (as públicas e, no site completo, as restritas), login e os iframes das páginas."""
+def shell(geral, versao, completo=None, linhas=()):
+    """index.html: título, abas (as públicas e, no site completo, as restritas), login e os iframes das páginas.
+    linhas: ids das linhas de pesquisa (seções de Sobre nós), para os links diretos e os antigos."""
     restritas = (completo or {}).get("restritas", {})
     titulo = geral.get("titulo", "IA-LAMCE")
     rotulo = {"newsletter": "<em>Newsletter</em>"}
@@ -1284,6 +1286,7 @@ def shell(geral, versao, completo=None):
           .replace("@@PUBLICAS@@", json.dumps(list(ABAS)))
           .replace("@@RESTRITAS@@", json.dumps({k: p for k, (_, p) in restritas.items()}))
           .replace("@@EXTRAS@@", json.dumps((completo or {}).get("extras", {})))
+          .replace("@@LINHAS@@", json.dumps(list(linhas)))
           .replace("@@VERSAO@@", versao))
     return f'''<!DOCTYPE html>
 <html lang="pt-BR">
@@ -1364,8 +1367,7 @@ def gerar(saida, conteudo=RAIZ / "conteudo", imagens=RAIZ / "imagens", completo=
     estilo = TEMA_CSS + CSS
     css_v = hashlib.sha1(estilo.encode("utf-8")).hexdigest()[:8]
     cartao = cartao_autor(c)   # cartão que aparece sobre o nome dos autores da equipe
-    corpos = {"sobre": (pagina_sobre(c, saida), ""),
-              "linhas": (pagina_linhas(c, saida), LINHAS_JS if c.linhas else ""),
+    corpos = {"sobre": (pagina_sobre(c, saida), LINHAS_JS if c.linhas else ""),
               "equipe": (pagina_equipe(c), ""),
               "producoes": (pagina_producoes(c, saida), cartao),
               "projetos": (pagina_projetos(c), PROJETOS_JS if c.projetos else ""),
@@ -1376,7 +1378,7 @@ def gerar(saida, conteudo=RAIZ / "conteudo", imagens=RAIZ / "imagens", completo=
         paginas[f"{aba}/index.html"] = pagina(g, ABAS[aba], corpo, css_v, scripts)
     paginas["login/index.html"] = pagina(g, "Login", pagina_login(g, completo), css_v)
     versao = hashlib.sha1("".join(paginas[k] for k in sorted(paginas)).encode("utf-8")).hexdigest()[:10]
-    paginas["index.html"] = shell(g, versao, completo)
+    paginas["index.html"] = shell(g, versao, completo, [lid(l) for l in c.linhas])
 
     for rel, texto in paginas.items():
         destino = saida / rel
@@ -1573,11 +1575,7 @@ ul.congressos li > span:last-child { text-align: justify; }
   .prazos dd { margin-bottom: 8px; }
 }
 
-/* sobre nós: imagem no cartão de cada linha de pesquisa */
-.grupo-card .capa { display: block; width: 100%; height: auto; aspect-ratio: 16 / 7; object-fit: cover; border-radius: 8px;
-  margin-bottom: 12px; background: var(--soft); }
-
-/* linhas de pesquisa: carrossel que troca sozinho; clicar na imagem mostra a descrição e as áreas de atuação. Sem
+/* linhas de pesquisa (em Sobre nós): carrossel que troca sozinho; clicar na imagem mostra a descrição e as áreas de atuação. Sem
    JavaScript (sem a classe pronto), as imagens e as descrições ficam uma embaixo da outra. */
 .carrossel { position: relative; }
 .carrossel .slides { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
@@ -1770,19 +1768,19 @@ SHA256_JS = """function sha256(texto) {
 CHAVES_GERAL = {"titulo", "descricao", "sobre", "parceiros", "linkedin", "login_dados"}
 CHAVES_LINHA = {"id", "nome", "resumo", "imagem", "alt", "credito", "descricao", "areas"}
 CHAVES_PESSOA = {"id", "nome", "papel", "foto", "bio", "lattes", "linkedin"}
-CHAVES_TRABALHO = {"id", "ano", "titulo", "autores", "veiculo", "doi", "links", "figura", "credito", "abstract", "idioma"}
-CHAVES_RESUMO = {"id", "ano", "titulo", "autores", "evento", "doi"}
+CHAVES_TRABALHO = {"id", "ano", "data", "titulo", "autores", "veiculo", "doi", "links", "figura", "credito", "abstract", "idioma"}
+CHAVES_RESUMO = {"id", "ano", "data", "titulo", "autores", "evento", "doi"}
 CHAVES_PROJETO = {"inicio", "fim", "tipo", "titulo", "descricao"}
-CHAVES_CONJUNTO = {"id", "ano", "titulo", "autores", "repositorio", "licenca", "doi", "url", "artigo", "links", "figura",
+CHAVES_CONJUNTO = {"id", "ano", "data", "titulo", "autores", "repositorio", "licenca", "doi", "url", "artigo", "links", "figura",
                    "credito", "descricao", "idioma"}
 CHAVES_POSTAGEM = {"id", "data", "autor", "tags", "titulo", "imagem", "paragrafos", "prazos", "links"}
-# arquivos de conteudo/ além de geral.json: arquivo -> (aba, chaves de primeiro nível)
-ARQUIVOS = {"linhas.json": ("Linhas de pesquisa", {"linhas"}),
-            "equipe.json": ("Equipe", {"coordenador", "equipe"}),
-            "producoes.json": ("Produções bibliográficas", {"artigos", "revisao", "completos", "resumos"}),
-            "projetos.json": ("Projetos", {"projetos"}),
-            "dados.json": ("Dados", {"conjuntos"}),
-            "newsletter.json": ("Newsletter", {"postagens"})}
+# arquivos de conteudo/ além de geral.json: arquivo -> (onde aparece, chaves de primeiro nível)
+ARQUIVOS = {"linhas.json": ("a parte Linhas de pesquisa de Sobre nós", {"linhas"}),
+            "equipe.json": ("a aba Equipe", {"coordenador", "equipe"}),
+            "producoes.json": ("a aba Produções bibliográficas", {"artigos", "revisao", "completos", "resumos"}),
+            "projetos.json": ("a aba Projetos", {"projetos"}),
+            "dados.json": ("a aba Dados", {"conjuntos"}),
+            "newsletter.json": ("a aba Newsletter", {"postagens"})}
 SECOES_PRODUCOES = {"producoes", "artigos", "revisao", "congressos"}   # âncoras das seções da aba Produções
 IMAGEM_GRANDE = 1_000_000   # bytes: acima disso, a imagem deixa o site lento
 
@@ -1881,7 +1879,7 @@ def verificar_conteudo(conteudo=RAIZ / "conteudo", imagens=RAIZ / "imagens", ger
         """Lê conteudo/<nome>: o dict, ou None se faltar (aba "Em desenvolvimento.") ou não puder ser lido."""
         arq = conteudo / nome
         if not arq.exists():
-            avisos.append(f'não há conteudo/{nome}; a aba {ARQUIVOS[nome][0]} sai como "{EM_DESENVOLVIMENTO}"')
+            avisos.append(f'não há conteudo/{nome}; {ARQUIVOS[nome][0]} sai como "{EM_DESENVOLVIMENTO}"')
             return None
         d = ler(arq)
         if d is None:
@@ -1966,11 +1964,21 @@ def verificar_conteudo(conteudo=RAIZ / "conteudo", imagens=RAIZ / "imagens", ger
         elif not doi.strip().startswith("10."):
             avisos.append(f"{onde}: o doi {doi!r} não começa com 10. (confira)")
 
-    def ano_ok(onde, ano):
+    def ano_ok(onde, x):   # ano (aparece no site) e data (dd/mm/aaaa, opcional: só ordena)
+        ano, data = x.get("ano"), x.get("data")
         if ano in (None, ""):
             avisos.append(f"{onde}: falta o ano")
         elif not isinstance(ano, int):
             avisos.append(f"{onde}: o ano deve ser um número, sem aspas (ex.: 2026)")
+        if data in (None, ""):
+            return
+        try:
+            dia = datetime.strptime(str(data), "%d/%m/%Y")
+        except ValueError:
+            erros.append(f"{onde}: a data {data!r} não está no formato dd/mm/aaaa")
+            return
+        if isinstance(ano, int) and dia.year != ano:
+            avisos.append(f"{onde}: o ano ({ano}) é diferente do ano da data ({data})")
 
     def idioma_ok(onde, v):
         if v not in (None, "", "en", "pt"):
@@ -2022,7 +2030,7 @@ def verificar_conteudo(conteudo=RAIZ / "conteudo", imagens=RAIZ / "imagens", ger
                 if not x.get("titulo"):
                     avisos.append(f"{onde}: sem título, o trabalho não aparece")
                     continue
-                ano_ok(onde, x.get("ano"))
+                ano_ok(onde, x)
                 autores_ok(onde, x.get("autores"))
                 doi_ok(onde, x.get("doi"))
                 if secao == "resumos":
@@ -2073,7 +2081,7 @@ def verificar_conteudo(conteudo=RAIZ / "conteudo", imagens=RAIZ / "imagens", ger
             if not x.get("titulo"):
                 avisos.append(f"{onde}: sem título, o conjunto de dados não aparece")
                 continue
-            ano_ok(onde, x.get("ano"))
+            ano_ok(onde, x)
             autores_ok(onde, x.get("autores"))
             doi_ok(onde, x.get("doi"))
             link(onde, "url", x.get("url"))
