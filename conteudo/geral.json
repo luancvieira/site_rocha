@@ -25,16 +25,6 @@
   ],
   "parceiros": [
     {
-      "sigla": "CENPES",
-      "nome": "Centro de Pesquisas, Desenvolvimento e Inovação Leopoldo Américo Miguez de Mello",
-      "url": "https://petrobras.com.br/inovacao-e-tecnologia/centro-de-pesquisa",
-      "logo": "petrobras.svg",
-      "largura": 176,
-      "altura": 34,
-      "alt": "Petrobras",
-      "destaque": true
-    },
-    {
       "sigla": "LNCC",
       "nome": "Laboratório Nacional de Computação Científica",
       "url": "https://www.gov.br/lncc/pt-br",
