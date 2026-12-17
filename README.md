@@ -90,7 +90,7 @@ A pasta `_site/` não vai para o repositório: ela é refeita a cada geração.
 | `grupos` | `{"id", "nome", "resumo"}` de cada grupo, na ordem das abas. O resumo é o texto do cartão do grupo em Sobre nós |
 | `parceiros` | Rodapé: `{"sigla", "nome", "url", "logo"}`. O logo fica em `imagens/comum/parceiros/`. Com `"destaque": true`, o parceiro vai para a primeira linha |
 | `linkedin` | Rodapé: `{"rotulo", "url"}` |
-| `login_dados` | Endereço do cartão *Dados Rocha Digital* da página de Login (no site gerado por este repositório) |
+| `login_dados` | Endereço para onde leva o cartão *Dados Rocha Digital* da página de Login (a plataforma do LAMCE). Vazio: no site completo, o cartão abre o login das abas de dados |
 
 **`conteudo/<grupo>.json`**
 
@@ -237,8 +237,10 @@ depois.
 
 ## Login dos dados (para o TI do LAMCE)
 
-Na versão completa, o login das abas de dados fica num arquivo à parte, `login/login.js`, para poder ser trocado pelo
-login do servidor sem mexer no resto do site. O `index.html` só usa estas funções de `window.IA_LAMCE_LOGIN`:
+O cartão *Dados Rocha Digital* leva à plataforma do LAMCE (`login_dados` em `conteudo/geral.json`). Na versão
+completa, as abas de dados abrem pelos links diretos (`index.html?aba=<aba>` ou `index.html?login=dados`), que pedem o
+login. Esse login fica num arquivo à parte, `login/login.js`, para poder ser trocado pelo login do servidor sem mexer
+no resto do site. O `index.html` só usa estas funções de `window.IA_LAMCE_LOGIN`:
 
 | Função | O que faz |
 | --- | --- |

@@ -483,12 +483,14 @@ def pagina_newsletter(g, saida):
 
 
 def pagina_login(geral, completo):
-    """Login: o cartão Dados Rocha Digital. No site completo, ele abre o login das abas restritas (login/login.js); na
-    versão só com o conteúdo, leva ao endereço login_dados de geral.json."""
-    if completo:
+    """Login: o cartão Dados Rocha Digital leva ao endereço login_dados de geral.json (a plataforma do LAMCE), nas duas
+    versões. Sem esse endereço, no site completo, o cartão abre o login das abas restritas (login/login.js); essas abas
+    continuam abrindo pelos links diretos (?aba=<aba> ou ?login=dados), que pedem o login."""
+    url = (geral.get("login_dados") or "").strip()
+    if completo and not url:
         dados = '<a class="login-card dados" href="../index.html?login=dados" target="_top" data-login="dados">'
     else:
-        dados = f'<a class="login-card dados" href="{esc(geral.get("login_dados") or "#")}" target="_top">'
+        dados = f'<a class="login-card dados" href="{esc(url or "#")}" target="_top">'
     return f'''<section id="login">
   <h2>Login</h2>
   <div class="grade-login">
