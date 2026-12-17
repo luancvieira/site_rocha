@@ -3,122 +3,239 @@
 Site dos grupos de pesquisa em inteligência artificial do LAMCE (COPPE/UFRJ): **Sobre nós** e uma página por grupo
 (Rocha Digital, Sísmica e Modelagem ambiental), cada uma com Sobre o grupo, Equipe e Newsletter.
 
-Publicado em <https://luancvieira.github.io/site_rocha/>. O GitHub gera e publica o site a cada alteração neste
-repositório (workflow [`publicar.yml`](.github/workflows/publicar.yml)).
+Este repositório guarda o conteúdo (textos e imagens) e o gerador. O site é HTML estático: o gerador monta as páginas
+no computador, e elas abrem com duplo clique em `index.html`, sem Python nem servidor.
 
-## Onde fica cada coisa
+## Atualizar o site (resumo)
 
-| Pasta | O que tem |
+```
+git pull                                     # 1. traz a versão mais recente
+                                             # 2. edite conteudo/*.json e ponha as imagens novas em imagens/
+python gerador/site_gerar.py --verificar     # 3. confere o conteúdo
+python gerador/site_gerar.py --servir        # 4. mostra o site no navegador (Ctrl+C para parar)
+git add -A                                   # 5. envia a alteração
+git commit -m "Novo artigo: título curto"
+git push
+```
+
+Os passos estão detalhados abaixo. Quem preferir não usar a linha de comando pode fazer o 1 e o 5 pelo
+[GitHub Desktop](https://desktop.github.com/) (*Fetch/Pull origin*, *Commit*, *Push origin*) e rodar só os dois testes.
+
+## Primeira vez
+
+1. **Python 3.8 ou mais novo** ([python.org](https://www.python.org/downloads/)). No Windows, marque *Add python.exe
+   to PATH* na instalação. O gerador usa só a biblioteca padrão; não há nada para instalar com `pip`. Se o comando
+   `python` não for reconhecido no Windows, use `py`.
+2. **Git** ([git-scm.com](https://git-scm.com/downloads)) ou o GitHub Desktop.
+3. **Acesso:** o repositório é privado. Peça a quem o administra para incluir sua conta do GitHub em
+   *Settings → Collaborators*.
+4. **Cópia no computador:**
+
+   ```
+   git clone https://github.com/luancvieira/site_rocha.git
+   cd site_rocha
+   ```
+
+5. **Editor de texto:** qualquer um serve; o [VS Code](https://code.visualstudio.com/) marca erros de JSON enquanto
+   você digita.
+
+Os comandos deste README rodam na pasta `site_rocha` (a raiz do repositório).
+
+## Passo a passo
+
+1. **Traga a versão mais recente:** `git pull`. Assim você não edita uma versão velha.
+2. **Edite** os arquivos de `conteudo/` e ponha as imagens novas na pasta certa de `imagens/` (ver
+   [O que fica em cada arquivo](#o-que-fica-em-cada-arquivo) e os [exemplos](#exemplos-para-copiar)).
+3. **Confira:** `python gerador/site_gerar.py --verificar`. Corrija os **erros**. Os **avisos** não impedem o site,
+   mas confira cada um.
+4. **Veja o resultado:** `python gerador/site_gerar.py --servir` abre o site em `http://localhost:8000`. Depois de
+   mudar algo, pare (Ctrl+C), rode de novo e recarregue a página.
+5. **Envie:** `git add -A`, `git commit -m "o que mudou"` e `git push`. Se o `git push` recusar porque alguém enviou
+   antes, rode `git pull` e depois `git push` de novo.
+
+A cada envio, o GitHub roda o mesmo teste ([`testar.yml`](.github/workflows/testar.yml)). Se o commit aparecer com um
+**X vermelho**, abra a aba **Actions** do repositório para ver o que corrigir.
+
+## Opções de teste
+
+| Comando | O que faz |
 | --- | --- |
-| `conteudo/geral.json` | título, Sobre nós, grupos (nome e resumo), parceiros e LinkedIn do rodapé, link do login dos dados |
-| `conteudo/<grupo>.json` | página do grupo: descrição, áreas de atuação, coordenação, equipe, produção bibliográfica e newsletter |
-| `imagens/<grupo>/` | `equipe/` (fotos), `artigos/` (figuras) e `newsletter/` (imagens das postagens) |
-| `imagens/comum/` | `parceiros/` (logos) e `modelo/` (foto padrão de quem ainda não tem foto) |
-| `admin/` | editor pelo navegador (`…/site_rocha/admin/`); o login dele fica à parte, em `admin/login.js` |
-| `gerador/site_gerar.py` | gera as páginas (HTML estático) a partir de `conteudo/` e `imagens/` |
-| `gerador/admin_acessos.py` | cria `admin/acessos.json` (usuários e senhas do editor) |
+| `python gerador/site_gerar.py --verificar` | Só confere, sem gravar nada: JSON válido, campos com nome errado, datas (dd/mm/aaaa), endereços (http/https), DOIs, imagens que faltam ou muito grandes, autores e membros da equipe, ids repetidos. Gera o site numa pasta temporária e procura links quebrados. Termina com erro se achar problema. |
+| `python gerador/site_gerar.py --servir` | Confere, gera o site em `_site/` e abre o navegador em `http://localhost:8000`, só neste computador. Ctrl+C para parar. Com a porta ocupada: `--servir --porta 8001`. |
+| `python gerador/site_gerar.py` | Confere e gera o site em `_site/`. Abra `_site/index.html` com duplo clique. |
 
-## Como editar
+A pasta `_site/` não vai para o repositório: ela é refeita a cada geração.
 
-**Pelo editor (recomendado).** No site, clique em **Login** e escolha o acesso: *Admin geral* (Sobre nós, grupos e
-rodapé) ou o admin de um grupo (página do grupo). Depois de salvar, o site é atualizado em 1 a 2 minutos. Cada
-salvamento é um commit neste repositório, com o nome do acesso na mensagem; dá para ver e desfazer pelo histórico.
+## O que fica em cada arquivo
 
-**À mão.** Edite os arquivos de `conteudo/` (JSON) e `imagens/` e faça o commit. Nos textos corridos (descrição,
-Sobre nós, áreas de atuação, parágrafos e créditos), `**negrito**`, `*itálico*` e `[texto](https://link)` viram formatação.
-Para ver o resultado no computador:
+| Pasta ou arquivo | O que tem |
+| --- | --- |
+| `conteudo/geral.json` | Título e descrição do site, Sobre nós, grupos, parceiros e LinkedIn do rodapé |
+| `conteudo/<grupo>.json` | Página de cada grupo: `rocha_digital.json`, `sismica.json` e `modelagem_ambiental.json` |
+| `imagens/<grupo>/` | `equipe/` (fotos), `artigos/` (figuras dos trabalhos) e `newsletter/` (imagens das postagens) |
+| `imagens/comum/` | `parceiros/` (logos do rodapé) e `modelo/` (foto padrão de quem ainda não tem foto) |
+| `gerador/site_gerar.py` | Gera o site e faz os testes; o estilo e as cores (modo claro e escuro) também ficam nele |
+| `.github/workflows/testar.yml` | Teste automático no GitHub a cada envio |
 
+**`conteudo/geral.json`**
+
+| Chave | O que é |
+| --- | --- |
+| `titulo`, `descricao` | Nome do site e descrição curta (usada pelos buscadores) |
+| `sobre` | Parágrafos de Sobre nós (uma lista, um texto por parágrafo) |
+| `grupos` | `{"id", "nome", "resumo"}` de cada grupo, na ordem das abas. O resumo é o texto do cartão do grupo em Sobre nós |
+| `parceiros` | Rodapé: `{"sigla", "nome", "url", "logo"}`. O logo fica em `imagens/comum/parceiros/`. Com `"destaque": true`, o parceiro vai para a primeira linha |
+| `linkedin` | Rodapé: `{"rotulo", "url"}` |
+| `login_dados` | Endereço do cartão *Dados Rocha Digital* da página de Login (no site gerado por este repositório) |
+
+**`conteudo/<grupo>.json`**
+
+| Chave | Onde aparece |
+| --- | --- |
+| `descricao` | Sobre o grupo, no topo (lista de parágrafos) |
+| `expertise` | Áreas de atuação: `{"titulo", "texto"}` |
+| `coordenador` | Equipe, em primeiro lugar. Mesmo formato de um membro, mais `papel` (padrão: "Coordenador") |
+| `equipe` | Equipe, em ordem alfabética (automática) |
+| `artigos` | Produção bibliográfica › Artigos em periódicos |
+| `revisao` | Artigos sob revisão de pares (mesmo formato de `artigos`) |
+| `completos` | Trabalhos em congressos › Trabalhos completos (mesmo formato de `artigos`) |
+| `resumos` | Trabalhos em congressos › Resumos apresentados |
+| `postagens` | Newsletter |
+
+Trabalhos, resumos e postagens aparecem na ordem do arquivo: ponha o mais novo no início da lista. Parte vazia aparece
+como "Em desenvolvimento.".
+
+**Formatação:** nos textos corridos (descrição, Sobre nós, áreas de atuação, parágrafos das postagens e créditos),
+`**negrito**`, `*itálico*` e `[texto](https://link)` viram formatação. Nomes, títulos, bios e abstracts saem como estão.
+
+## Exemplos para copiar
+
+Cole o exemplo dentro da lista certa (`[ … ]`), separado dos outros itens por vírgula, e troque os valores. Campos sem
+uso podem ser apagados ou ficar vazios (`""`).
+
+**Artigo** (em `artigos`; o mesmo formato vale para `revisao` e `completos`):
+
+```json
+{
+  "id": "nome_curto_2026",
+  "ano": 2026,
+  "titulo": "Título do artigo",
+  "autores": [
+    {"nome": "Nome Completo da Pessoa", "membro": "id_da_pessoa"},
+    {"nome": "Coautor de fora da equipe"}
+  ],
+  "veiculo": "Nome do periódico, v. 10, art. 5",
+  "doi": "10.1234/exemplo.2026.001",
+  "links": [{"rotulo": "Código (GitHub)", "url": "https://github.com/usuario/repositorio"}],
+  "figura": "nome_curto_2026_fig1.jpg",
+  "credito": "Fig. 1 de Sobrenome et al. (2026), Nome do periódico.",
+  "abstract": "Texto do abstract.",
+  "idioma": "en"
+}
 ```
-python gerador/site_gerar.py        # gera em _site/ (abra _site/index.html)
+
+- `membro` liga o autor a alguém da equipe (o `id` da pessoa): o nome sai em negrito, com o cartão da pessoa ao passar
+  o mouse.
+- `doi`: só o código (`10.…`), sem `https://doi.org/`. O título vira link para o DOI.
+- `figura`: arquivo em `imagens/<grupo>/artigos/`. Sem figura, o cartão usa a largura toda.
+- `idioma`: `"en"` mostra o texto como *Abstract*; `"pt"`, como *Resumo*.
+
+**Resumo apresentado em congresso** (em `resumos`):
+
+```json
+{
+  "ano": 2026,
+  "autores": [{"nome": "SOBRENOME, N.", "membro": "id_da_pessoa"}, {"nome": "OUTRO, A."}],
+  "titulo": "Título do resumo",
+  "evento": "Nome do evento (SIGLA 2026)",
+  "doi": ""
+}
 ```
 
-O gerador só usa a biblioteca padrão do Python (3.8 ou mais novo).
+**Membro da equipe** (em `equipe`; a foto vai para `imagens/<grupo>/equipe/`):
 
-**Modo claro e escuro.** O botão ao lado do Login alterna os dois modos (sem escolha, vale o do sistema; a escolha fica
-guardada no navegador). As cores ficam em variáveis CSS: `TEMA_CSS` em `gerador/site_gerar.py` e o topo de
-`admin/admin.css`.
+```json
+{
+  "id": "fulana",
+  "nome": "Fulana de Tal",
+  "foto": "fulana.jpg",
+  "bio": "Uma ou duas frases sobre a pessoa.",
+  "lattes": "http://lattes.cnpq.br/0000000000000000",
+  "linkedin": "https://www.linkedin.com/in/fulana/"
+}
+```
 
-## O que acontece quando um admin salva
+O `id` é o que os autores (`membro`) e as postagens (`autor`) usam. Sem foto, aparece a foto padrão.
 
-1. **Login** (`admin/login.js`): usuário e senha abrem, no navegador, a cópia cifrada do token do GitHub guardada em
-   `admin/acessos.json`. O token fica só na memória da página.
-2. **Edição:** o editor lê `conteudo/<página>.json` pela API do GitHub e mostra o formulário.
-3. **Salvar e publicar:** o editor confere se ninguém salvou a mesma página nesse meio-tempo, reduz as imagens novas
-   no navegador e grava num único commit o JSON, as imagens novas e a remoção das imagens que deixaram de ser usadas.
-4. **Publicação:** o commit dispara o [`publicar.yml`](.github/workflows/publicar.yml), que roda o gerador e publica
-   no GitHub Pages em 1 a 2 minutos. O editor acompanha `publicado.json` e mostra "Site atualizado ✓".
-5. **Histórico:** cada salvamento é um commit, com o nome do acesso na mensagem, e pode ser desfeito.
+**Postagem da newsletter** (em `postagens`; a imagem vai para `imagens/<grupo>/newsletter/`):
 
-## Configuração do editor (uma vez)
+```json
+{
+  "id": "evento-2027",
+  "data": "16/12/2026",
+  "autor": "id_da_pessoa",
+  "tags": ["Eventos"],
+  "titulo": "Título da postagem",
+  "imagem": {"arquivo": "foto_evento.jpg", "alt": "O que a imagem mostra", "credito": "Foto: Fulana de Tal."},
+  "paragrafos": ["Primeiro parágrafo, com **negrito** e [link](https://exemplo.org).", "Segundo parágrafo."],
+  "prazos": [{"data": "11/01/2027", "texto": "Fim da submissão de resumos"}],
+  "links": [{"rotulo": "Site oficial", "url": "https://exemplo.org"}]
+}
+```
 
-O editor funciona sem servidor: o usuário e a senha de cada acesso abrem uma cópia cifrada, guardada em
-`admin/acessos.json`, de um token do GitHub que grava neste repositório. O token e as senhas não ficam no repositório.
-O usuário define o acesso: `admin_dados` (admin geral), `admin_rocha`, `admin_sismica` e `admin_ambiental`; um grupo
-novo recebe `admin_<id do grupo>`. Para outros nomes, use `--usuarios geral=coordenacao,sismica=sis`, por exemplo.
+- `autor`: o `id` de alguém da equipe, que aparece no fim da postagem com foto e bio.
+- `alt`: descrição da imagem para quem não a vê (leitores de tela).
+- `prazos` aparece como "Datas importantes"; pode ficar de fora.
 
-1. **Pages pelo workflow:** Settings → Pages → Build and deployment → Source: **GitHub Actions**.
-2. **Token:** Settings da conta → Developer settings → Personal access tokens → Fine-grained tokens → Generate new
-   token. Em *Repository access*, escolha **Only select repositories** → `site_rocha`. Em *Permissions*, dê
-   **Contents: Read and write**. Copie o token (ele não deve ir para nenhum arquivo nem mensagem).
-3. **Usuários e senhas:** na raiz do repositório, no PowerShell (requer `pip install cryptography`):
+**Grupo novo:** em `conteudo/geral.json`, inclua `{"id": "novo_grupo", "nome": "Novo grupo", "resumo": "…"}` em
+`grupos` e crie `conteudo/novo_grupo.json` (pode começar com `{}`). As imagens vão para `imagens/novo_grupo/`. O `id`
+usa só letras minúsculas sem acento, números e `_`.
 
-   ```
-   python gerador/admin_acessos.py --senhas "C:/caminho/fora/do/repositorio/senhas_editor.txt"
-   ```
+## Imagens
 
-   Cole o token quando o script pedir. Ele gera uma senha para cada acesso, grava usuários e senhas no arquivo
-   indicado e cria `admin/acessos.json`. Publique este arquivo (`git add admin/acessos.json`, commit e push) e repasse
-   cada usuário e senha a quem cuida da parte correspondente.
+- Nome do arquivo sem espaços nem acentos (por exemplo, `tipm_2025_fig5.jpg`).
+- Fotos da equipe quadradas (por exemplo, 400 × 400 px), em JPG.
+- Figuras e imagens de postagens em JPG ou PNG, com até cerca de 1600 px de largura e 0,5 MB. O teste avisa acima de
+  1 MB.
+- Largura e altura são lidas do próprio arquivo; não é preciso informar.
+- Uma imagem que deixou de ser usada pode ser apagada da pasta (`git rm imagens/…`).
 
-Quando o token vencer, ou para trocar as senhas, crie outro token e rode o script de novo. Para trocar só a senha de
-um acesso, use `--papeis sismica`, por exemplo. Grupo novo criado pelo admin geral: traga a alteração
-(`git pull`) e rode o script com `--papeis <id do grupo>` para criar o usuário e a senha do admin dele.
+## Erros comuns no JSON
 
-**Limitação:** sem servidor, a separação entre os acessos existe só na interface. Todos os logins abrem o mesmo
-token, que pode alterar o repositório inteiro. Repasse os logins só a pessoas de confiança e troque as senhas quando
-alguém sair da equipe.
+- Os itens de uma lista são separados por vírgula; depois do último, não há vírgula.
+- Textos vão entre aspas duplas (`"…"`). Aspas dentro do texto: `\"`.
+- Não há quebra de linha dentro de um texto: cada parágrafo é um item da lista.
+- Números (`ano`) vão sem aspas.
+- Salve em UTF-8 (o padrão do VS Code e do Bloco de Notas atual).
 
-## Login à parte (para o TI do LAMCE)
+O `--verificar` mostra a linha e a coluna do erro.
 
-O login fica em arquivos separados, para poder ser trocado (pelo login do servidor do LAMCE, por exemplo) sem mexer no
-resto do site. Se um deles faltar ou der erro, o resto continua funcionando; só aquele login fica indisponível.
+## Desfazer uma alteração
 
-**Editor: `admin/login.js`.** O editor (`admin/admin.js`) só usa estas duas funções de `window.IA_LAMCE_EDITOR_LOGIN`:
+- Antes do commit: `git restore conteudo/rocha_digital.json` volta o arquivo à última versão enviada.
+- Depois do envio: `git log --oneline` mostra os commits. `git revert <código>` seguido de `git push` desfaz um deles.
+
+## Site final (servidor do LAMCE)
+
+O site que vai para o servidor do LAMCE é a versão completa do grupo Rocha Digital: o mesmo conteúdo deste
+repositório mais as abas de dados, que ficam só no computador de quem cuida delas e não vêm para o GitHub. Depois do
+envio (`git push`), essa pessoa traz a versão nova (`git pull`) e gera o site completo com o script dela, que chama a
+função `gerar` de `gerador/site_gerar.py` com o parâmetro `completo`. O envio ao servidor (por FTP) será definido
+depois.
+
+## Login dos dados (para o TI do LAMCE)
+
+Na versão completa, o login das abas de dados fica num arquivo à parte, `login/login.js`, para poder ser trocado pelo
+login do servidor sem mexer no resto do site. O `index.html` só usa estas funções de `window.IA_LAMCE_LOGIN`:
 
 | Função | O que faz |
 | --- | --- |
-| `iniciar()` | Prepara o login e devolve `Promise<{papel: nome}>` com os acessos que existem (`geral` = Admin geral; os demais, ids de grupo). Pode devolver `{}`. Se o login não puder funcionar, lança `Error(mensagem)`. |
-| `entrar(usuario, senha)` | Devolve `Promise<{papel, nome, credencial}>` ou lança `Error(mensagem)` se não conferir. `credencial` é o que o objeto `Repositorio` usa para ler e gravar (hoje, o token do GitHub). |
+| `ativo()` | `Promise<boolean>`: a pessoa já entrou? |
+| `entrar(usuario, senha)` | `Promise<boolean>`: confere usuário e senha |
+| `sair()` | `Promise`: encerra a sessão |
+| `irParaLogin(aba)` | Opcional: leva a uma página de login própria em vez da janela do site |
 
-O `login.js` atual abre o token guardado em `admin/acessos.json` (ver acima). Com um servidor, `entrar` pode chamar o
-serviço do servidor (`fetch("/api/login", …)`) e devolver o acesso da pessoa. Se o servidor também passar a gravar os
-arquivos, troque ainda o objeto `Repositorio` de `admin/admin.js`; as telas do editor continuam as mesmas. Se o login
-chamar outro endereço, inclua-o em `connect-src` no `Content-Security-Policy` de `admin/index.html`.
-
-**Dados (versão completa): `login/login.js`.** Na versão completa, com abas restritas, o login dos dados também fica
-à parte, em `login/login.js` (`escrever_login` em `gerador/site_gerar.py`). O `index.html` só usa
-`window.IA_LAMCE_LOGIN`: `ativo()`, `entrar(usuario, senha)`, `sair()` e, opcional, `irParaLogin(aba)`. Gerar o site
-de novo não sobrescreve um `login/login.js` trocado (sem a primeira linha do login padrão).
-
-## Servidor próprio (LAMCE)
-
-Para o site ficar no LAMCE e ser atualizado lá, o servidor faz o papel do GitHub:
-
-- **Hospedagem:** servidor web (nginx ou Apache, com HTTPS) servindo a pasta gerada.
-- **Login de verdade:** usuários e senhas no servidor (só o hash), com sessão. A cada gravação, o servidor confere o
-  acesso: o admin de um grupo grava só `conteudo/<grupo>.json` e `imagens/<grupo>/`; o admin geral grava tudo. O token
-  do GitHub e `admin/acessos.json` deixam de ser necessários.
-- **API pequena** (em Python, por exemplo) para ler e gravar o conteúdo e receber imagens (conferindo tipo e tamanho).
-- **Regerar:** depois de cada gravação, rodar `python3 gerador/site_gerar.py` numa pasta nova e trocar a publicada.
-- **Histórico e backup:** manter este repositório no servidor e fazer um commit a cada gravação (pode continuar
-  enviando ao GitHub).
-- Sem banco de dados: o conteúdo continua em JSON. No editor, mudam só `admin/login.js` (login) e o objeto
-  `Repositorio` de `admin/admin.js` (leitura e gravação).
-
-Caminho intermediário: o servidor só hospeda e copia a versão publicada no GitHub quando ela muda (`git pull` e o
-gerador, de tempos em tempos ou por webhook); a edição continua pelo editor atual.
-
-## Versão completa (uso interno)
-
-Uma versão completa do site, para uso interno do grupo Rocha Digital, é gerada fora deste repositório a partir deste
-mesmo conteúdo (função `gerar` de `gerador/site_gerar.py`, com o parâmetro `completo`). Nada dela é publicado aqui.
+Se o arquivo faltar, der erro ou não responder, o resto do site funciona, só sem as abas de dados. Gerar o site de
+novo não sobrescreve um `login/login.js` trocado (sem a primeira linha do login padrão). O login padrão só confere no
+navegador; no servidor, a pasta das abas de dados deve ser protegida pelo próprio servidor. O LEIAME que acompanha a
+versão completa traz os detalhes.

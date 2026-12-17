@@ -1,34 +1,34 @@
-"""Gera o site IA-LAMCE (HTML estático) a partir do conteúdo em conteudo/ (JSON) e imagens/.
+"""Gera o site IA-LAMCE (HTML estático) a partir do conteúdo em conteudo/ (JSON) e imagens/, e confere o conteúdo.
 
-Uso, na raiz do repositório:   python gerador/site_gerar.py [--saida _site]
-No GitHub, o workflow .github/workflows/publicar.yml roda este gerador a cada alteração no repositório e publica o
-resultado no GitHub Pages. As alterações podem vir do editor (admin/, pelo navegador) ou de commits feitos à mão.
+Uso, na raiz do repositório:
+  python gerador/site_gerar.py               gera o site em _site/ (abra _site/index.html com duplo clique)
+  python gerador/site_gerar.py --verificar   só confere o conteúdo (JSON, campos, datas, links, imagens); não grava nada
+  python gerador/site_gerar.py --servir      gera e abre o site no navegador (http://localhost:8000); Ctrl+C para parar
+O README explica como atualizar o conteúdo. No GitHub, o workflow .github/workflows/testar.yml faz a mesma
+conferência a cada push.
 
 Onde fica cada coisa (no repositório)
   conteudo/geral.json          título, Sobre nós, grupos (nome e resumo do cartão), parceiros e LinkedIn do rodapé
   conteudo/<grupo>.json        página de cada grupo: descrição, áreas de atuação (chave expertise), equipe, produção e newsletter
   imagens/<grupo>/             equipe/ (fotos), artigos/ (figuras) e newsletter/ (imagens das postagens)
-  imagens/comum/               parceiros/ (logos) e modelo/ (imagens provisórias)
-  admin/                       editor pelo navegador (vai para o site como está)
-  gerador/site_gerar.py        este arquivo: monta as páginas, o menu e o estilo
+  imagens/comum/               parceiros/ (logos) e modelo/ (foto padrão de quem ainda não tem foto)
+  gerador/site_gerar.py        este arquivo: monta as páginas, o menu e o estilo, e confere o conteúdo
 
 O que sai (na pasta de saída)
   index.html                   menu: Sobre nós e uma aba por grupo (sub-abas Sobre o grupo, Equipe e Newsletter);
                                à direita, o botão Login, que abre login/index.html
-  login/index.html             opções de acesso: dados do Rocha Digital e os editores (admin geral e de cada grupo)
+  login/index.html             o cartão Dados Rocha Digital
   login/login.js               só no site completo: o login dos dados, num arquivo à parte (ver escrever_login)
   sobre/index.html             Sobre nós (geral), com os cartões dos grupos
   <grupo>/index.html, equipe.html e newsletter.html
   comum/style.css e comum/img/ estilo e imagens comuns; <grupo>/img/ imagens do grupo
-  admin/                       editor
 
 Textos: nos campos de texto corrido (descrição, Sobre nós, áreas de atuação, parágrafos e créditos), **negrito**,
 *itálico* e [texto](https://link) viram HTML. Nomes, títulos, bios e abstracts saem como estão.
 O site gerado é estático: abre com duplo clique em index.html, sem Python.
 
-O site completo do grupo Rocha Digital (com abas restritas e login próprio) é gerado fora do repositório, chamando
-gerar() com o parâmetro completo (ver site_gerar.py na pasta registro do projeto). O login dele fica num arquivo à
-parte, login/login.js, que pode ser trocado pelo login de um servidor sem mexer no resto do site.
+O site completo do grupo Rocha Digital (com as abas restritas e o login delas) é gerado fora do repositório, chamando gerar() com o parâmetro completo (ver site_gerar.py na pasta registro do projeto). O login
+dele fica num arquivo à parte, login/login.js, que pode ser trocado pelo login de um servidor sem mexer no resto.
 """
 import argparse
 import hashlib
@@ -38,8 +38,9 @@ import re
 import shutil
 import struct
 import sys
+import tempfile
 import unicodedata
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -88,7 +89,7 @@ class Grupo:
 
 
 def ler_json(caminho):
-    with open(caminho, encoding="utf-8") as f:
+    with open(caminho, encoding="utf-8-sig") as f:   # utf-8-sig: aceita também arquivo salvo com BOM
         return json.load(f)
 
 
@@ -309,15 +310,17 @@ def item_congresso(g, r):
             f'<em>{esc(r.get("evento", ""))}</em>, {ano}.{d}</span></li>')
 
 
-def post_html(g, p):
+def post_html(g, p, saida):
     m = g.membro(p.get("autor"))
     if not m:
         print(f'  AVISO: {g.id}: o autor da postagem {p.get("titulo")!r} não está na equipe')
     im = p.get("imagem") or {}
     figura = ""
     if im.get("arquivo"):
-        tam = f' width="{im["largura"]}" height="{im["altura"]}"' if im.get("largura") and im.get("altura") else ""
-        figura = (f'<figure class="post-fig"><img src="{esc(img(im["arquivo"], "newsletter"))}"{tam} '
+        src = img(im["arquivo"], "newsletter")
+        wh = (im["largura"], im["altura"]) if im.get("largura") and im.get("altura") else dimensoes(saida / g.id / src)
+        tam = f' width="{wh[0]}" height="{wh[1]}"' if wh else ""
+        figura = (f'<figure class="post-fig"><img src="{esc(src)}"{tam} '
                   f'alt="{esc(im.get("alt", ""))}"><figcaption>{formatar(im.get("credito", ""))}</figcaption></figure>')
     tags = "".join(f'<span class="tag">{esc(t)}</span>' for t in p.get("tags", []) if t)
     corpo = "".join(f"<p>{formatar(par)}</p>" for par in p.get("paragrafos", []) if par and par.strip())
@@ -470,38 +473,25 @@ def pagina_equipe(g):
 </section>'''
 
 
-def pagina_newsletter(g):
-    posts = "".join(post_html(g, p) for p in g.postagens) or vazio()
+def pagina_newsletter(g, saida):
+    posts = "".join(post_html(g, p, saida) for p in g.postagens) or vazio()
     return f'''<div class="feed">
   <h2><em>Newsletter</em></h2>
   {posts}
 </div>'''
 
 
-def pagina_login(geral, grupos, completo):
-    """Login: acesso aos dados do Rocha Digital e aos editores do site (admin geral e um por grupo)."""
-    if completo:   # site completo: o cartão de dados abre o login das abas restritas; os editores são os publicados
+def pagina_login(geral, completo):
+    """Login: o cartão Dados Rocha Digital. No site completo, ele abre o login das abas restritas (login/login.js); na
+    versão só com o conteúdo, leva ao endereço login_dados de geral.json."""
+    if completo:
         dados = '<a class="login-card dados" href="../index.html?login=dados" target="_top" data-login="dados">'
-        base, alvo = completo.get("admin_url") or "", ' target="_blank" rel="noopener"'
     else:
         dados = f'<a class="login-card dados" href="{esc(geral.get("login_dados") or "#")}" target="_top">'
-        base, alvo = "../admin/", ' target="_top"'
-
-    def admin(papel, titulo, texto):
-        return (f'<a class="login-card" href="{esc(base)}?papel={papel}"{alvo}><span class="rotulo">Edição</span>'
-                f'<h3>{esc(titulo)}</h3><p>{esc(texto)}</p></a>')
-    cartoes = [admin("geral", "Admin geral", "Sobre nós, grupos e rodapé do site.")]
-    cartoes += [admin(g.id, f"Admin {g.nome}", "Descrição, equipe, produção bibliográfica e newsletter do grupo.")
-                for g in grupos]
     return f'''<section id="login">
   <h2>Login</h2>
-  <h3 class="grupo">Dados</h3>
   <div class="grade-login">
     {dados}<span class="rotulo">Dados</span><h3>Dados Rocha Digital</h3><p>Acesso aos dados do grupo Rocha Digital.</p></a>
-  </div>
-  <h3 class="grupo">Edição do site</h3>
-  <div class="grade-login">
-    {"".join(cartoes)}
   </div>
 </section>'''
 
@@ -1056,7 +1046,7 @@ def copiar_imagens(imagens, saida, grupos):
 
 
 def verificar(saida, paginas):
-    """Avisa sobre imagens e links internos que apontam para arquivos que não existem."""
+    """Imagens e links internos que apontam para arquivos que não existem (lista "página -> arquivo")."""
     faltam = []
     for rel, texto in paginas.items():
         if not rel.endswith(".html"):
@@ -1068,19 +1058,17 @@ def verificar(saida, paginas):
                 continue
             if not (base / alvo).exists():
                 faltam.append(f"{rel} -> {alvo}")
-    for f in sorted(set(faltam)):
-        print("  AVISO: arquivo não encontrado:", f)
+    return sorted(set(faltam))
 
 
-def gerar(saida, conteudo=RAIZ / "conteudo", imagens=RAIZ / "imagens", admin=RAIZ / "admin", completo=None, commit=None):
+def gerar(saida, conteudo=RAIZ / "conteudo", imagens=RAIZ / "imagens", completo=None, problemas=None):
     """Gera o site em saida e devolve os caminhos (relativos a saida) de tudo o que foi gerado ou copiado.
 
-    completo=None: versão pública (GitHub Pages), com o editor (admin/). Para o site completo do Rocha Digital,
-    completo é um dict com restritas {aba: (rótulo, página)}, extras {aba: {parâmetro: valor padrão}},
-    links_extra {id do trabalho: [links]}, admin_url (endereço do editor publicado) e acessos (hashes do login
-    padrão, que vão para login/login.js; ver escrever_login).
-    commit: identificador do commit publicado (no GitHub); vai para publicado.json, que o editor consulta para saber
-    quando a alteração salva já está no ar."""
+    completo=None: só o conteúdo do repositório (o cartão Dados leva a login_dados). Para o site completo do Rocha
+    Digital, completo é um dict com restritas {aba: (rótulo, página)}, extras {aba: {parâmetro: valor padrão}},
+    links_extra {id do trabalho: [links]} e acessos (hashes do login padrão, que vão para login/login.js; ver
+    escrever_login).
+    problemas: lista que recebe os links internos quebrados, em vez de mostrá-los (usado por --verificar)."""
     saida = Path(saida)
     geral, grupos = carregar(Path(conteudo))
     for g in grupos:
@@ -1091,11 +1079,11 @@ def gerar(saida, conteudo=RAIZ / "conteudo", imagens=RAIZ / "imagens", admin=RAI
     css_v = hashlib.sha1(estilo.encode("utf-8")).hexdigest()[:8]
     paginas = {"comum/style.css": estilo,
                "sobre/index.html": pagina(geral, "Sobre nós", pagina_geral(geral, grupos), css_v),
-               "login/index.html": pagina(geral, "Login", pagina_login(geral, grupos, completo), css_v)}
+               "login/index.html": pagina(geral, "Login", pagina_login(geral, completo), css_v)}
     for g in grupos:
         paginas[f"{g.id}/index.html"] = pagina(geral, g.nome, pagina_grupo(g, saida), css_v, cartao_autor(g))
         paginas[f"{g.id}/equipe.html"] = pagina(geral, f"Equipe · {g.nome}", pagina_equipe(g), css_v)
-        paginas[f"{g.id}/newsletter.html"] = pagina(geral, f"Newsletter · {g.nome}", pagina_newsletter(g), css_v)
+        paginas[f"{g.id}/newsletter.html"] = pagina(geral, f"Newsletter · {g.nome}", pagina_newsletter(g, saida), css_v)
     versao = hashlib.sha1("".join(paginas[k] for k in sorted(paginas)).encode("utf-8")).hexdigest()[:10]
     paginas["index.html"] = shell(geral, grupos, versao, completo)
 
@@ -1106,19 +1094,13 @@ def gerar(saida, conteudo=RAIZ / "conteudo", imagens=RAIZ / "imagens", admin=RAI
     feitos |= set(paginas)
     if completo:   # login dos dados: arquivo à parte, que pode ser trocado sem mexer no resto do site
         feitos.add(escrever_login(saida, completo.get("acessos", [])))
-    if not completo and Path(admin).is_dir():   # o editor vai junto na versão pública
-        for arq in sorted(Path(admin).rglob("*")):
-            if arq.is_file():
-                rel = f"admin/{arq.relative_to(admin).as_posix()}"
-                (saida / rel).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(arq, saida / rel)
-                feitos.add(rel)
-    if commit:
-        info = {"commit": commit, "versao": versao, "gerado_em": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-        (saida / "publicado.json").write_text(json.dumps(info) + "\n", encoding="utf-8")
-        feitos.add("publicado.json")
-    verificar(saida, paginas)
-    print(f"site {'completo' if completo else 'público'} gerado em {saida}: Sobre nós + "
+    faltam = verificar(saida, paginas)
+    if problemas is not None:
+        problemas.extend(faltam)
+        return feitos
+    for f in faltam:
+        print("  AVISO: arquivo não encontrado:", f)
+    print(f"site {'completo' if completo else 'só com o conteúdo'} gerado em {saida}: Sobre nós + "
           f"{', '.join(g.nome for g in grupos)} (versão {versao})")
     return feitos
 
@@ -1404,16 +1386,362 @@ SHA256_JS = """function sha256(texto) {
   }"""
 
 
+# ---------------- conferência do conteúdo (--verificar) ----------------
+CHAVES_GERAL = {"titulo", "descricao", "sobre", "grupos", "parceiros", "linkedin", "login_dados"}
+CHAVES_GRUPO = {"descricao", "expertise", "coordenador", "equipe", "artigos", "revisao", "completos", "resumos",
+                "postagens"}
+CHAVES_PESSOA = {"id", "nome", "papel", "foto", "bio", "lattes", "linkedin"}
+CHAVES_TRABALHO = {"id", "ano", "titulo", "autores", "veiculo", "doi", "links", "figura", "credito", "abstract", "idioma"}
+CHAVES_RESUMO = {"id", "ano", "titulo", "autores", "evento", "doi"}
+CHAVES_POSTAGEM = {"id", "data", "autor", "tags", "titulo", "imagem", "paragrafos", "prazos", "links"}
+IMAGEM_GRANDE = 1_000_000   # bytes: acima disso, a imagem deixa o site lento
+
+
+def verificar_conteudo(conteudo=RAIZ / "conteudo", imagens=RAIZ / "imagens", gerar_teste=True):
+    """Confere o conteúdo: JSON válido, campos e tipos, datas (dd/mm/aaaa), links, DOIs, imagens e ids. Com
+    gerar_teste, gera o site numa pasta temporária e procura links internos quebrados.
+    Devolve (erros, avisos, legivel): os erros devem ser corrigidos antes de publicar; os avisos, só conferidos;
+    legivel diz se todos os arquivos JSON puderam ser lidos (sem isso, o site não pode ser gerado)."""
+    conteudo, imagens = Path(conteudo), Path(imagens)
+    erros, avisos = [], []
+    legivel = True
+
+    def ler(arq):
+        nonlocal legivel
+        try:
+            return json.loads(arq.read_text(encoding="utf-8-sig"))
+        except FileNotFoundError:
+            erros.append(f"{arq.name}: arquivo não encontrado")
+        except UnicodeDecodeError:
+            erros.append(f"{arq.name}: o arquivo precisa estar salvo em UTF-8")
+        except json.JSONDecodeError as e:
+            erros.append(f"{arq.name}, linha {e.lineno}, coluna {e.colno}: JSON inválido ({e.msg}). Confira vírgulas, "
+                         "aspas e chaves perto desse ponto.")
+        legivel = False
+        return None
+
+    def eh_texto(v):
+        return isinstance(v, str)
+
+    def lista(onde, v, nome):
+        if v is None:
+            return []
+        if not isinstance(v, list):
+            erros.append(f"{onde}: {nome} deve ser uma lista [ … ]")
+            return []
+        return v
+
+    def objetos(onde, v, nome):
+        itens = []
+        for i, x in enumerate(lista(onde, v, nome)):
+            if isinstance(x, dict):
+                itens.append((i, x))
+            else:
+                erros.append(f"{onde} › {nome}[{i}]: cada item deve ser um objeto {{ … }}")
+        return itens
+
+    def chaves(onde, d, validas):
+        for k in d:
+            if k not in validas:
+                avisos.append(f"{onde}: campo desconhecido {k!r} (erro de digitação?); ele não aparece no site")
+
+    def link(onde, campo, u):
+        if u and not (eh_texto(u) and re.fullmatch(r"https?://\S+", u.strip())):
+            erros.append(f"{onde}: {campo} precisa ser um endereço que começa com http:// ou https:// ({u!r})")
+
+    def imagem(onde, valor, pasta):
+        if not valor:
+            return
+        if not eh_texto(valor):
+            erros.append(f"{onde}: o nome da imagem deve ser um texto")
+            return
+        if "/" in valor:   # caminho próprio: conferido na geração de teste
+            return
+        arq = imagens / pasta / valor
+        if not arq.is_file():
+            erros.append(f"{onde}: falta a imagem imagens/{pasta}/{valor}")
+        elif arq.stat().st_size > IMAGEM_GRANDE:
+            avisos.append(f"{onde}: a imagem imagens/{pasta}/{valor} tem {arq.stat().st_size / 1e6:.1f} MB; reduza para "
+                          "menos de 0,5 MB (o site fica mais rápido)")
+
+    def paragrafos_ok(onde, v, nome):
+        if v is None or eh_texto(v):
+            return
+        if not isinstance(v, list) or not all(eh_texto(x) for x in v):
+            erros.append(f"{onde}: {nome} deve ser um texto ou uma lista de textos (um por parágrafo)")
+
+    def nome_de(x):
+        return x.get("titulo") or x.get("nome") or ""
+
+    def rotulo(arq, secao, i, x):
+        n = nome_de(x)
+        return f"{arq} › {secao}[{i}]" + (f" ({n[:50]}{'…' if len(n) > 50 else ''})" if n else "")
+
+    # ---- geral.json ----
+    geral = ler(conteudo / "geral.json")
+    ids_grupos = []
+    if geral is not None:
+        if not isinstance(geral, dict):
+            erros.append("geral.json: o arquivo deve ser um objeto { … }")
+            geral = {}
+        chaves("geral.json", geral, CHAVES_GERAL)
+        paragrafos_ok("geral.json", geral.get("sobre"), "sobre")
+        link("geral.json", "login_dados", geral.get("login_dados"))
+        for i, gr in objetos("geral.json", geral.get("grupos"), "grupos"):
+            onde = rotulo("geral.json", "grupos", i, gr)
+            gid = gr.get("id", "")
+            if not (eh_texto(gid) and re.fullmatch(r"[a-z0-9_]+", gid)):
+                erros.append(f"{onde}: id {gid!r} inválido (use só letras minúsculas sem acento, números e _)")
+            elif gid in RESERVADOS:
+                erros.append(f"{onde}: o id {gid!r} é reservado; escolha outro")
+            elif gid in ids_grupos:
+                erros.append(f"{onde}: id {gid!r} repetido")
+            else:
+                ids_grupos.append(gid)
+                if not (conteudo / f"{gid}.json").exists():
+                    avisos.append(f"{onde}: não há conteudo/{gid}.json; a página do grupo sai como \"Em desenvolvimento.\"")
+            if not gr.get("nome"):
+                erros.append(f"{onde}: falta o nome do grupo")
+        for i, p in objetos("geral.json", geral.get("parceiros"), "parceiros"):
+            onde = rotulo("geral.json", "parceiros", i, {"nome": p.get("sigla") or p.get("nome", "")})
+            if not (p.get("sigla") or p.get("nome")):
+                erros.append(f"{onde}: falta a sigla ou o nome do parceiro")
+            link(onde, "url", p.get("url"))
+            imagem(onde, p.get("logo"), "comum/parceiros")
+        for i, l in objetos("geral.json", geral.get("linkedin"), "linkedin"):
+            onde = rotulo("geral.json", "linkedin", i, {"nome": l.get("rotulo", "")})
+            if not l.get("rotulo"):
+                avisos.append(f"{onde}: falta o rótulo (nome que aparece no botão)")
+            if not l.get("url"):
+                erros.append(f"{onde}: falta o endereço (url)")
+            link(onde, "url", l.get("url"))
+    for arq in sorted(conteudo.glob("*.json")):
+        if arq.name != "geral.json" and arq.stem not in ids_grupos and geral is not None:
+            avisos.append(f"{arq.name}: não é de nenhum grupo de geral.json; o arquivo não aparece no site")
+
+    # ---- um arquivo por grupo ----
+    for gid in ids_grupos:
+        arq = conteudo / f"{gid}.json"
+        if not arq.exists():
+            continue
+        nome_arq = arq.name
+        d = ler(arq)
+        if d is None:
+            continue
+        if not isinstance(d, dict):
+            erros.append(f"{nome_arq}: o arquivo deve ser um objeto {{ … }}")
+            continue
+        chaves(nome_arq, d, CHAVES_GRUPO)
+        paragrafos_ok(nome_arq, d.get("descricao"), "descricao")
+        for i, x in objetos(nome_arq, d.get("expertise"), "expertise"):
+            onde = rotulo(nome_arq, "expertise", i, x)
+            chaves(onde, x, {"titulo", "texto"})
+            if not x.get("titulo"):
+                avisos.append(f"{onde}: sem título, a área de atuação não aparece")
+
+        # pessoas: coordenação e equipe. Com a equipe fora do formato, não confere quem é membro (evita avisos em cascata)
+        equipe_ok = isinstance(d.get("equipe") or [], list) and isinstance(d.get("coordenador") or {}, dict)
+        membros = set()
+        pessoas = []
+        c = d.get("coordenador")
+        if c is not None and not isinstance(c, dict):
+            erros.append(f"{nome_arq} › coordenador: deve ser um objeto {{ … }} ou null")
+        elif c:
+            pessoas.append(("coordenador", None, c))
+        pessoas += [("equipe", i, p) for i, p in objetos(nome_arq, d.get("equipe"), "equipe")]
+        for secao, i, p in pessoas:
+            onde = f"{nome_arq} › coordenador" if i is None else rotulo(nome_arq, secao, i, p)
+            chaves(onde, p, CHAVES_PESSOA)
+            if not p.get("nome"):
+                if secao == "equipe":
+                    avisos.append(f"{onde}: sem nome, a pessoa não aparece")
+                continue
+            m = pid(p)
+            if m in membros:
+                avisos.append(f"{onde}: id {m!r} repetido na equipe; use um id diferente para cada pessoa")
+            membros.add(m)
+            imagem(onde, p.get("foto"), f"{gid}/equipe")
+            link(onde, "lattes", p.get("lattes"))
+            link(onde, "linkedin", p.get("linkedin"))
+
+        def autores_ok(onde, autores):
+            for k, a in enumerate(lista(onde, autores, "autores")):
+                if not isinstance(a, dict) or not eh_texto(a.get("nome")) or not a.get("nome"):
+                    erros.append(f"{onde} › autores[{k}]: cada autor precisa de \"nome\"")
+                    continue
+                chaves(f"{onde} › autores[{k}]", a, {"nome", "membro"})
+                if equipe_ok and a.get("membro") and a["membro"] not in membros:
+                    avisos.append(f"{onde}: o autor {a['nome']!r} aponta para o membro {a['membro']!r}, que não está na "
+                                  "equipe; o nome sai sem destaque")
+
+        def doi_ok(onde, doi):
+            if not doi:
+                return
+            if not eh_texto(doi):
+                erros.append(f"{onde}: doi deve ser um texto")
+            elif re.match(r"(https?://|doi\.org|doi:)", doi.strip(), re.I):
+                erros.append(f"{onde}: no doi, coloque só o código (10.xxxx/...), sem https://doi.org/ ({doi!r})")
+            elif not doi.strip().startswith("10."):
+                avisos.append(f"{onde}: o doi {doi!r} não começa com 10. (confira)")
+
+        def ano_ok(onde, ano):
+            if ano in (None, ""):
+                avisos.append(f"{onde}: falta o ano")
+            elif not isinstance(ano, int):
+                avisos.append(f"{onde}: o ano deve ser um número, sem aspas (ex.: 2026)")
+
+        # produção bibliográfica
+        ancoras = {}
+        for secao in ("artigos", "revisao", "completos", "resumos"):
+            for i, x in objetos(nome_arq, d.get(secao), secao):
+                onde = rotulo(nome_arq, secao, i, x)
+                chaves(onde, x, CHAVES_RESUMO if secao == "resumos" else CHAVES_TRABALHO)
+                if not x.get("titulo"):
+                    avisos.append(f"{onde}: sem título, o trabalho não aparece")
+                    continue
+                ano_ok(onde, x.get("ano"))
+                autores_ok(onde, x.get("autores"))
+                doi_ok(onde, x.get("doi"))
+                if secao == "resumos":
+                    if not x.get("evento"):
+                        avisos.append(f"{onde}: falta o evento")
+                    continue
+                for k, l in objetos(onde, x.get("links"), "links"):
+                    if not l.get("url"):
+                        erros.append(f"{onde} › links[{k}]: falta o endereço (url)")
+                    link(f"{onde} › links[{k}]", "url", l.get("url"))
+                imagem(onde, x.get("figura"), f"{gid}/artigos")
+                if x.get("idioma") not in (None, "", "en", "pt"):
+                    avisos.append(f"{onde}: idioma deve ser \"en\" (Abstract) ou \"pt\" (Resumo)")
+                ancora = x.get("id") or slug(x["titulo"])
+                if ancora in ancoras:
+                    avisos.append(f"{onde}: id {ancora!r} igual ao de {ancoras[ancora]}; use ids diferentes")
+                ancoras[ancora] = onde
+
+        # newsletter
+        ids_posts = {}
+        for i, p in objetos(nome_arq, d.get("postagens"), "postagens"):
+            onde = rotulo(nome_arq, "postagens", i, p)
+            chaves(onde, p, CHAVES_POSTAGEM)
+            if not p.get("titulo"):
+                avisos.append(f"{onde}: sem título, a postagem não aparece")
+                continue
+            try:
+                datetime.strptime(p.get("data") or "", "%d/%m/%Y")
+            except (TypeError, ValueError):
+                erros.append(f"{onde}: a data {p.get('data')!r} não está no formato dd/mm/aaaa")
+            if equipe_ok and p.get("autor") not in membros:
+                avisos.append(f"{onde}: o autor {p.get('autor')!r} não é o id de ninguém da equipe; a postagem sai sem autor")
+            paragrafos_ok(onde, p.get("paragrafos"), "paragrafos")
+            for k, x in enumerate(lista(onde, p.get("tags"), "tags")):
+                if not eh_texto(x):
+                    erros.append(f"{onde} › tags[{k}]: cada tag deve ser um texto")
+            for k, x in objetos(onde, p.get("prazos"), "prazos"):
+                chaves(f"{onde} › prazos[{k}]", x, {"data", "texto"})
+            for k, l in objetos(onde, p.get("links"), "links"):
+                if not l.get("url"):
+                    erros.append(f"{onde} › links[{k}]: falta o endereço (url)")
+                link(f"{onde} › links[{k}]", "url", l.get("url"))
+            im = p.get("imagem")
+            if im is not None and not isinstance(im, dict):
+                erros.append(f"{onde}: imagem deve ser um objeto {{ \"arquivo\": …, \"alt\": … }}")
+            elif im:
+                chaves(f"{onde} › imagem", im, {"arquivo", "largura", "altura", "alt", "credito"})
+                imagem(onde, im.get("arquivo"), f"{gid}/newsletter")
+                if im.get("arquivo") and not im.get("alt"):
+                    avisos.append(f"{onde}: falta o texto alternativo da imagem (alt), lido por quem não enxerga a imagem")
+            pid_post = p.get("id") or slug(p["titulo"])
+            if pid_post in ids_posts:
+                avisos.append(f"{onde}: id {pid_post!r} igual ao de {ids_posts[pid_post]}; use ids diferentes")
+            ids_posts[pid_post] = onde
+
+    # ---- geração de teste: links internos quebrados ----
+    if gerar_teste and legivel and not erros:
+        with tempfile.TemporaryDirectory(prefix="ia-lamce-teste-") as tmp:
+            faltam = []
+            try:
+                gerar(Path(tmp), conteudo, imagens, problemas=faltam)
+            except Exception as e:   # o gerador não deveria falhar com conteúdo conferido; se falhar, mostra o motivo
+                erros.append(f"o site não pôde ser gerado: {type(e).__name__}: {e}")
+            erros += [f"link quebrado: {f}" for f in faltam]
+    return erros, avisos, legivel
+
+
+def plural(n, um, varios):
+    return f"{n} {um if n == 1 else varios}"
+
+
+def mostrar_conferencia(erros, avisos):
+    for e in erros:
+        print("  ERRO   " + e)
+    for a in avisos:
+        print("  AVISO  " + a)
+    if erros:
+        print(f"{plural(len(erros), 'erro', 'erros')} e {plural(len(avisos), 'aviso', 'avisos')}. "
+              "Corrija os erros antes de publicar.")
+    elif avisos:
+        print(f"Nenhum erro ({plural(len(avisos), 'aviso', 'avisos')} para conferir).")
+    else:
+        print("Tudo certo: nenhum erro nem aviso.")
+
+
+def servir(saida, porta):
+    """Mostra o site num servidor só deste computador (http://localhost:<porta>) e abre o navegador; Ctrl+C para."""
+    import http.server
+    import webbrowser
+
+    class Tratador(http.server.SimpleHTTPRequestHandler):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, directory=str(saida), **kwargs)
+
+        def end_headers(self):   # sem cache: recarregar a página mostra a última geração
+            self.send_header("Cache-Control", "no-store")
+            super().end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    try:
+        servidor = http.server.ThreadingHTTPServer(("127.0.0.1", porta), Tratador)
+    except OSError:
+        sys.exit(f"A porta {porta} está ocupada. Use outra, por exemplo: --servir --porta {porta + 1}")
+    url = f"http://localhost:{porta}/"
+    print(f"Site em {url} (só neste computador). Depois de mudar o conteúdo, rode de novo. Ctrl+C para parar.")
+    webbrowser.open(url)
+    try:
+        servidor.serve_forever()
+    except KeyboardInterrupt:
+        print("\nParado.")
+    finally:
+        servidor.server_close()
+
+
 def main():
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    p = argparse.ArgumentParser(description="Gera o site IA-LAMCE (versão pública) a partir de conteudo/ e imagens/.")
+    for saida in (sys.stdout, sys.stderr):   # acentos certos também quando a saída vai para arquivo ou outro programa
+        if hasattr(saida, "reconfigure"):
+            saida.reconfigure(encoding="utf-8", errors="replace")
+    p = argparse.ArgumentParser(description="Gera o site IA-LAMCE a partir de conteudo/ e imagens/ e confere o conteúdo.")
     p.add_argument("--saida", default=str(RAIZ / "_site"), help="pasta de saída (padrão: _site na raiz do repositório)")
     p.add_argument("--conteudo", default=str(RAIZ / "conteudo"))
     p.add_argument("--imagens", default=str(RAIZ / "imagens"))
-    p.add_argument("--commit", help="commit publicado (o workflow passa $GITHUB_SHA)")
+    p.add_argument("--verificar", action="store_true",
+                   help="só confere o conteúdo, sem gravar o site; termina com erro se achar problema")
+    p.add_argument("--servir", action="store_true", help="gera e abre o site no navegador (servidor só deste computador)")
+    p.add_argument("--porta", type=int, default=8000, help="porta do --servir (padrão: 8000)")
     a = p.parse_args()
-    gerar(Path(a.saida), Path(a.conteudo), Path(a.imagens), commit=a.commit)
+    print("Conferindo o conteúdo...")
+    erros, avisos, legivel = verificar_conteudo(a.conteudo, a.imagens, gerar_teste=a.verificar)
+    mostrar_conferencia(erros, avisos)
+    if a.verificar:
+        sys.exit(1 if erros else 0)
+    if not legivel:
+        sys.exit("O site não foi gerado: corrija os erros acima.")
+    try:
+        gerar(Path(a.saida), Path(a.conteudo), Path(a.imagens))
+    except Exception as e:
+        sys.exit(f"O site não foi gerado ({type(e).__name__}: {e}). Corrija os erros acima e rode de novo.")
+    if a.servir:
+        servir(Path(a.saida), a.porta)
 
 
 if __name__ == "__main__":
