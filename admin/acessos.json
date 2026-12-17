@@ -1,0 +1,37 @@
+{
+  "versao": 2,
+  "papeis": {
+    "geral": {
+      "nome": "Admin geral",
+      "usuario": "2ccd1a38eaa01be17e1a0fe91fbc4a240597ece374be3dd6316c1679c4a75ef9",
+      "sal": "YrAUSiyiiS87Cxpu/jFVtw==",
+      "iteracoes": 600000,
+      "iv": "3+FTxPzhAbODG3Jb",
+      "dados": "4QxigsSfo4P5imvlQIGYdAEJ8s6wdC6tqS6etAWXuhz7CcEp95MU44SctOppBZgW7TZg/ATy7OcKZoYmusL2N3aoXZcjoW0bJxq25mU8xiH9T9s6EEVwqEbkSkGmOvsjj7Kpeynp6oeiH1x+Tg=="
+    },
+    "rocha_digital": {
+      "nome": "Admin Rocha Digital",
+      "usuario": "0cc070cd584fda8bc4bc47895e71ed470d59b5d7e10d361389c0fa8118b5e15a",
+      "sal": "eQHTTtl0DjKQqE711g3+4Q==",
+      "iteracoes": 600000,
+      "iv": "QPHc5B4K8dUShpfc",
+      "dados": "UKqnA7uj40Yfq7ZJfYD+rySW60a3JvmQcXM3U3EKWMkruZlC4kaB64eQ+k/Ls1NCUb5sqfySnEFU653QgENcuRI1FbgBWPtpa/kAD9MoIrpIEm/PD1I3i7vFc/IJy7ZsXUlWtmfrUsQG0gwh0Q=="
+    },
+    "sismica": {
+      "nome": "Admin Sísmica",
+      "usuario": "f9cc430e8594b0eae8bb919399bb5453a50796fba399c887e7107664c4732d13",
+      "sal": "b+03rS2xHJG2E0X4XCAKSg==",
+      "iteracoes": 600000,
+      "iv": "rquQ/6+9Yecq7CaH",
+      "dados": "7Z31C9OPeCJqHBYPdg8UkXOdykqhccLOj7SCKmBTC7UcwndnlP12QSgQiqH1NICo/wRLY/qnYwLSlN1vFIlLl68lGRw6R6iTW/FwqZenBYZCqES2Zi6EMUjGAAmrocQSwHvfrX5+wmZh33mWtQ=="
+    },
+    "modelagem_ambiental": {
+      "nome": "Admin Modelagem ambiental",
+      "usuario": "42f7b709dcffb4cfb4f7144ac43f3e4fde0d3501a982cad719ee3bccb914d78b",
+      "sal": "iCiihrcvyQ/Px8rqCRr5+w==",
+      "iteracoes": 600000,
+      "iv": "ZlkXcsG2khDB8Rkz",
+      "dados": "XQ3Zh9OlpiaylV3skFRw9+RAj6YNdCSa+F/uX0byM/k469eVydd86wvoP47wFa8C8UWMDREWivsoWMDMLt73Vcntn0AEbcvaKQZY5+kgRsogAHZ9qSpcs2Ywu2VqCCTKeD9NSKA956FhDiNBpg=="
+    }
+  }
+}
