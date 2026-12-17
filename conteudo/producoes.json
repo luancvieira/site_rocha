@@ -1,6 +1,52 @@
 {
   "artigos": [
     {
+      "id": "aiig_2026",
+      "ano": 2026,
+      "data": "21/04/2026",
+      "titulo": "An open benchmark dataset of synthetic seismic data and real swell noise for evaluating deep learning denoising models",
+      "autores": [
+        {
+          "nome": "Pablo M. Barros"
+        },
+        {
+          "nome": "Roosevelt de L. Sardinha"
+        },
+        {
+          "nome": "Giovanny A. M. Arboleda"
+        },
+        {
+          "nome": "Lessandro de S. S. Valente"
+        },
+        {
+          "nome": "Isabelle R. V. de Melo"
+        },
+        {
+          "nome": "Albino Aveleda"
+        },
+        {
+          "nome": "André Bulcão"
+        },
+        {
+          "nome": "Sergio L. Netto"
+        },
+        {
+          "nome": "Alexandre G. Evsukoff",
+          "membro": "alexandre"
+        }
+      ],
+      "veiculo": "Artificial Intelligence in Geosciences, v. 7, art. 100219",
+      "doi": "10.1016/j.aiig.2026.100219",
+      "links": [
+        {
+          "rotulo": "Dados (Harvard Dataverse)",
+          "url": "https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/EXOCYD"
+        }
+      ],
+      "abstract": "Recent advances in deep learning (DL) have been fostered by open benchmark datasets that allow reproducible and systematic evaluation of models. Despite the increasing adoption of DL methods in geophysics, publicly available benchmark datasets are still scarce, particularly for seismic denoising involving real swell noise. In this work, we present an open benchmark dataset and a reproducible experimental protocol to evaluate deep learning-based seismic denoising methods. The dataset consists of four synthetic seismic data that are combined with two real swell noise files at four signal-to-noise ratio levels. The proposed evaluation protocol comprises 32 independent training and test configurations, constructed to ensure strict separation between training and test data, without reuse of any feature of the training data in the test data. We also introduce an evaluation metric designed to better quantify signal removal. Results obtained using well-known deep learning models are provided as a baseline for future comparative studies. The results show that noise removal performance depends heavily on both acquisition characteristics and noise level, highlighting the need for standardized benchmarks and evaluation criteria in seismic data denoising research.",
+      "idioma": "en"
+    },
+    {
       "id": "scidata_2026",
       "ano": 2026,
       "data": "15/04/2026",

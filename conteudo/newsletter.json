@@ -1,12 +1,42 @@
 {
   "postagens": [
     {
+      "id": "benchmark-denoising-sismico",
+      "data": "25/04/2026",
+      "autor": "alexandre",
+      "tags": [
+        "Geofísica"
+      ],
+      "titulo": "Benchmark aberto para atenuação de ruído em dados sísmicos",
+      "paragrafos": [
+        "Saiu na revista *Artificial Intelligence in Geosciences* o nosso artigo que apresenta um benchmark aberto para avaliar modelos de aprendizado profundo na atenuação de ruído (*denoising*) de dados sísmicos.",
+        "O benchmark combina quatro arquivos de dados sísmicos sintéticos com dois arquivos de ruído real de *swell*, em quatro níveis de ruído, e resulta em **32 experimentos reproduzíveis**. O artigo traz os resultados de três modelos básicos de deep learning como referência, e os dados podem ser baixados no Harvard Dataverse.",
+        "A atenuação de ruído é uma etapa importante do processamento geofísico, e ainda faltam dados abertos e benchmarks para desenvolver e comparar modelos. Fica o convite à comunidade: baixe os dados e tente superar esses resultados com modelos mais avançados.",
+        "O trabalho teve o apoio da Petrobras. Parabéns à equipe: Pablo M. Barros, André Bulcão, Roosevelt de L. Sardinha, Giovanny A. M. Arboleda, Albino Aveleda, Sergio L. Netto, Lessandro de S. S. Valente e Isabelle R. V. de Melo."
+      ],
+      "links": [
+        {
+          "rotulo": "Artigo (Artificial Intelligence in Geosciences)",
+          "url": "https://doi.org/10.1016/j.aiig.2026.100219"
+        },
+        {
+          "rotulo": "Dados (Harvard Dataverse)",
+          "url": "https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/EXOCYD"
+        },
+        {
+          "rotulo": "Postagem no LinkedIn",
+          "url": "https://www.linkedin.com/feed/update/urn:li:activity:7453808211175858177/"
+        }
+      ]
+    },
+    {
       "id": "interpore-2027",
       "data": "16/12/2026",
       "autor": "luan",
       "tags": [
         "Eventos",
-        "InterPore 2027"
+        "InterPore 2027",
+        "Rocha Digital"
       ],
       "titulo": "InterPore 2027: o principal congresso de meios porosos do mundo chega ao Brasil",
       "imagem": {

@@ -141,6 +141,51 @@
         "Artificial intelligence further enhances the utility of the dataset through various applications. Image classification algorithms can automatically categorize rock samples based on their resolution and segmentation into pore and matrix files, streamlining dataset organization and analysis."
       ],
       "idioma": "en"
+    },
+    {
+      "id": "benchmark_ruido_sismico",
+      "ano": 2024,
+      "data": "26/09/2024",
+      "titulo": "A Real Swell Noise Benchmark Dataset for Seismic Data Denoising with Deep Learning",
+      "autores": [
+        {
+          "nome": "Pablo M. Barros"
+        },
+        {
+          "nome": "Roosevelt de L. Sardinha"
+        },
+        {
+          "nome": "Giovanny A. M. Arboleda"
+        },
+        {
+          "nome": "Lessandro de S. S. Valente"
+        },
+        {
+          "nome": "Isabelle R. V. de Melo"
+        },
+        {
+          "nome": "Albino Aveleda"
+        },
+        {
+          "nome": "André Bulcão"
+        },
+        {
+          "nome": "Sergio L. Netto"
+        },
+        {
+          "nome": "Alexandre G. Evsukoff",
+          "membro": "alexandre"
+        }
+      ],
+      "repositorio": "Harvard Dataverse",
+      "licenca": "CC BY 4.0",
+      "doi": "10.7910/DVN/EXOCYD",
+      "url": "https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/EXOCYD",
+      "artigo": "aiig_2026",
+      "descricao": [
+        "The recent development of deep learning (DL) methods for computer vision has been driven by the creation of open benchmark datasets on which new algorithms can be tested and compared with reproducible results. Although DL methods have many applications in geophysics, few real seismic datasets are available for benchmarking DL models, especially for denoising real data, which is one of the main problems in seismic data processing scenarios in the oil and gas industry. This article presents a benchmark dataset composed of synthetic seismic data corrupted with noise extracted from a filtering process on real data. In this work, a comparison between two DL-based denoising models is performed on this dataset, which is proposed as a benchmark for accelerating the development of new solutions for seismic data denoising. This work also introduces a new evaluation metric that can capture small variations in model results. The results show that DL models are effective for noise reduction in seismic data, but removing noise while preserving the signal remains a challenging open problem."
+      ],
+      "idioma": "en"
     }
   ]
 }
